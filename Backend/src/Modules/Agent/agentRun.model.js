@@ -32,6 +32,12 @@ const agentRunSchema = new mongoose.Schema({
     type: String,
     default: 'New 3D Agent Task'
   },
+  prompt: { type: String, default: '' },
+  provider: { type: String, default: 'offline' },   // AI provider the user picked
+  model: { type: String, default: null },           // optional model override
+  providerUsed: { type: String, default: null },    // what actually answered (may be 'offline' fallback)
+  modelUsed: { type: String, default: null },
+  error: { type: String, default: null },
   status: {
     type: String,
     enum: ['RUNNING', 'AWAITING_APPROVAL', 'COMPLETED', 'FAILED', 'CANCELLED'],
@@ -52,6 +58,10 @@ const agentRunSchema = new mongoose.Schema({
     glbUrl: String,
     imageUrl: String,
     unityProjectPath: String,
+    unityMode: String,
+    prefabPath: String,
+    scenePath: String,
+    assetFolder: String,
     summary: String
   }
 }, {

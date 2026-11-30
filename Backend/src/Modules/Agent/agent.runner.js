@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const activeProcesses = new Map(); // runId -> childProcess
+const cancelHooks = new Map();     // runId -> () => void (live-mode Unity jobs etc.)
 
 function killProcessTree(pid) {
   if (!pid) return;
@@ -108,7 +109,20 @@ function runCommandSafe({ executable, args, cwd, timeoutMs = 300000, runId }) {
   });
 }
 
+function registerCancel(runId, fn) {
+  if (runId) cancelHooks.set(String(runId), fn);
+}
+
+function unregisterCancel(runId) {
+  if (runId) cancelHooks.delete(String(runId));
+}
+
 function cancelRunProcess(runId) {
+  const hook = cancelHooks.get(String(runId));
+  if (hook) {
+    cancelHooks.delete(String(runId));
+    try { hook(); } catch (e) {}
+  }
   const child = activeProcesses.get(runId);
   if (child && child.pid) {
     killProcessTree(child.pid);
@@ -120,5 +134,7 @@ function cancelRunProcess(runId) {
 
 module.exports = {
   runCommandSafe,
-  cancelRunProcess
+  cancelRunProcess,
+  registerCancel,
+  unregisterCancel
 };

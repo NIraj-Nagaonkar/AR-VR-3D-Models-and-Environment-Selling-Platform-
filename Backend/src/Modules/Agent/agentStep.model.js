@@ -40,6 +40,14 @@ const agentStepSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  execSpec: {
+    type: mongoose.Schema.Types.Mixed, // exactly what will be executed (hashed into commandHash)
+    default: null
+  },
+  optional: {
+    type: Boolean,
+    default: false
+  },
   status: {
     type: String,
     enum: ['PROPOSED', 'APPROVED', 'DENIED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMED_OUT', 'EXPIRED'],

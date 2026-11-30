@@ -431,6 +431,8 @@ Your responsibilities:
   // --- Engine Switching (3D Agent vs Gemini vs Luma) ---
   function setEngine(mode) {
     currentEngine = mode;
+    const agentModelPicker = document.getElementById('agentModelPicker');
+    if (agentModelPicker) agentModelPicker.style.display = mode === 'agent' ? 'flex' : 'none';
 
     document.querySelectorAll('.mode-tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
@@ -603,21 +605,82 @@ Your responsibilities:
       return;
     }
 
-    // Comprehensive 3D Model Building Intent:
-    const is3DModelBuildIntent = currentEngine === 'agent' ||
-      /\b(3d|model|mesh|tree|plant|vegetation|drone|rover|car|sword|blade|weapon|building|house|corridor|prop|character|robot|mech|glb|unity|build|compile|create|generate|make|animate)\b/i.test(text);
-
+    // Route by the selected tab only. (The old keyword regex hijacked normal Gemini chat
+    // messages such as "make a shader" into the Unity agent.) Use /agent or /unity to force it.
     if (currentEngine === 'luma') {
       handleLumaSend(text);
-    } else if (currentEngine === 'agent' || is3DModelBuildIntent) {
-      if (currentEngine !== 'agent') setEngine('agent');
+    } else if (currentEngine === 'agent') {
       handleAgentSend(text);
     } else {
       handleGeminiSend(text);
     }
   }
 
-  // --- Autonomous AI Agent Request Handler with Human-in-the-Loop CLI Approvals ---
+  // --- Autonomous AI Agent: prompt -> any AI model -> manifest -> Unity build ---------------------
+  // Backend: /api/agent/*  (Backend/src/Modules/Agent)
+
+  const AGENT_PROVIDER_KEY = 'aether_agent_provider';
+  const AGENT_MODEL_KEY = 'aether_agent_model';
+  let agentProviders = [];
+  let agentHealth = null;
+
+  async function loadAgentProviders() {
+    const select = document.getElementById('agentProviderSelect');
+    const modelInput = document.getElementById('agentModelInput');
+    if (!select) return;
+    try {
+      const res = await fetch('/api/agent/providers', { headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || `HTTP ${res.status}`);
+      agentProviders = data.data.providers || [];
+      const saved = localStorage.getItem(AGENT_PROVIDER_KEY);
+      select.innerHTML = agentProviders.map(p =>
+        `<option value="${escapeHtml(p.id)}" ${p.configured ? '' : 'disabled'}>${escapeHtml(p.label)}${p.configured ? '' : ' (no API key)'}</option>`
+      ).join('');
+      const usable = agentProviders.filter(p => p.configured).map(p => p.id);
+      select.value = usable.includes(saved) ? saved : data.data.defaultProvider;
+      if (modelInput) modelInput.value = localStorage.getItem(AGENT_MODEL_KEY + ':' + select.value) || '';
+      updateModelPlaceholder();
+    } catch (err) {
+      console.warn('Could not load AI providers:', err);
+      select.innerHTML = '<option value="">Server default</option>';
+    }
+  }
+
+  function updateModelPlaceholder() {
+    const select = document.getElementById('agentProviderSelect');
+    const modelInput = document.getElementById('agentModelInput');
+    if (!select || !modelInput) return;
+    const p = agentProviders.find(x => x.id === select.value);
+    modelInput.placeholder = p ? p.model : 'model';
+    modelInput.disabled = !p || p.id === 'offline';
+  }
+
+  document.getElementById('agentProviderSelect')?.addEventListener('change', (e) => {
+    localStorage.setItem(AGENT_PROVIDER_KEY, e.target.value);
+    const modelInput = document.getElementById('agentModelInput');
+    if (modelInput) modelInput.value = localStorage.getItem(AGENT_MODEL_KEY + ':' + e.target.value) || '';
+    updateModelPlaceholder();
+  });
+  document.getElementById('agentModelInput')?.addEventListener('change', (e) => {
+    const provider = document.getElementById('agentProviderSelect')?.value || '';
+    localStorage.setItem(AGENT_MODEL_KEY + ':' + provider, e.target.value.trim());
+  });
+
+  async function loadAgentHealth() {
+    try {
+      const res = await fetch('/api/agent/health', { headers: authHeaders() });
+      const data = await res.json();
+      if (res.ok && data.success) agentHealth = data.data;
+    } catch (err) {
+      console.warn('Agent health check failed:', err);
+    }
+    return agentHealth;
+  }
+
+  loadAgentProviders();
+  loadAgentHealth();
+
   async function handleAgentSend(text) {
     isGenerating = true;
     welcomeBox.style.display = 'none';
@@ -625,14 +688,13 @@ Your responsibilities:
     let sessions = getStoredSessions();
     if (!currentSessionId) {
       currentSessionId = 'session_' + Date.now();
-      const newSession = {
+      sessions.unshift({
         id: currentSessionId,
         title: generateSessionTitle(text),
         createdAt: new Date().toISOString(),
         engine: 'agent',
         messages: []
-      };
-      sessions.unshift(newSession);
+      });
       saveStoredSessions(sessions);
       renderChatHistoryList();
     }
@@ -647,19 +709,29 @@ Your responsibilities:
     bubble.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px; color: #0284c7; font-weight: 500; font-size: 13px;">
         <i class="fa-solid fa-spinner fa-spin"></i>
-        <span>AI Agent initializing 3D compilation plan & tool sequence...</span>
-      </div>
-    `;
+        <span>Sending your prompt to the AI model...</span>
+      </div>`;
     scrollToBottom();
 
+    const provider = document.getElementById('agentProviderSelect')?.value || undefined;
+    const model = document.getElementById('agentModelInput')?.value.trim() || undefined;
+
     try {
+      // Tell the user up front if Unity is not set up (the browser preview still works).
+      const health = await loadAgentHealth();
+      if (health && health.unity && !health.unity.ok) {
+        const warn = document.createElement('div');
+        warn.className = 'agent-setup-warning';
+        warn.innerHTML = `<strong><i class="fa-solid fa-triangle-exclamation"></i> Unity is not ready:</strong>
+          <ul>${health.unity.problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+          <span>The AI design and the 3D preview will still work; the Unity build step will fail until this is fixed.</span>`;
+        botMsg.appendChild(warn);
+      }
+
       const runRes = await fetch('/api/agent/runs', {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          prompt: text,
-          jobId: 'job_' + Date.now()
-        })
+        body: JSON.stringify({ prompt: text, provider, model })
       });
 
       if (runRes.status === 401) {
@@ -669,306 +741,304 @@ Your responsibilities:
       }
 
       const runData = await runRes.json();
-      if (!runRes.ok || !runData.success) {
-        throw new Error(runData.message || 'Failed to start AI Agent run');
-      }
+      if (!runRes.ok || !runData.success) throw new Error(runData.message || 'Failed to start AI Agent run');
 
-      const runId = runData.data?.runId || runData.data?._id;
+      const runId = runData.data?.runId;
       if (!runId) throw new Error('No run ID returned from backend');
 
-      await pollAgentRun(runId, botMsg);
+      // The run continues in the background; the user can start another prompt right away.
+      isGenerating = false;
+      sendBtn.disabled = promptInput.value.trim() === '';
+      pollAgentRun(runId, botMsg);
     } catch (err) {
       console.error('Agent pipeline error:', err);
       bubble.innerHTML = `
         <div style="color: #dc2626; font-size: 13px; line-height: 1.5;">
           <i class="fa-solid fa-circle-exclamation"></i>
           <strong>AI Agent Error:</strong> ${escapeHtml(err.message)}
-        </div>
-      `;
+        </div>`;
     } finally {
       isGenerating = false;
       sendBtn.disabled = promptInput.value.trim() === '';
     }
   }
 
-  // Poll Agent Run State
+  // Poll Agent Run State ---------------------------------------------------------------------------
   window.agentRunPollers = window.agentRunPollers || {};
+
+  const STEP_LABELS = {
+    plan_model: 'AI designs the model',
+    build_model_unity: 'Build in Unity',
+    open_in_unity: 'Open Unity Editor'
+  };
 
   async function pollAgentRun(runId, botMsg) {
     const bubble = botMsg.querySelector('.bubble');
-    let isFinished = false;
-    let pollCount = 0;
-    const maxPolls = 3000;
-    const renderedArtifacts = new Set();
-    let pollTimeout = null;
+    const renderedArtifacts = new Map(); // artifactId -> version key
+    let stopped = false;
+    let timer = null;
+    let errorsInARow = 0;
 
     const doPoll = async () => {
+      if (stopped) return;
       try {
         const res = await fetch(`/api/agent/runs/${runId}`, { headers: authHeaders() });
+        if (res.status === 401) {
+          stopped = true;
+          window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/Workspace.html')}`;
+          return;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        errorsInARow = 0;
         const run = data.data?.run;
         const steps = data.data?.steps || [];
-        const artifacts = data.data?.artifacts || [];
-
+        const artifacts = (data.data?.artifacts || []).filter(a => a.kind === 'glb');
         if (!run) return;
 
-        if (run.status === 'RUNNING' || run.status === 'QUEUED') {
-          bubble.innerHTML = `
-            <div style="display: flex; align-items: center; gap: 8px; color: #0284c7; font-size: 13px;">
-              <i class="fa-solid fa-gear fa-spin"></i>
-              <span>AI Agent orchestrating step ${steps.length}...</span>
-            </div>
-          `;
-        }
-
-        // Render or update each step card
         for (const step of steps) {
-          const stepKey = step._id || `${runId}_${step.index}`;
-          let stepEl = document.getElementById(`step-card-${stepKey}`);
-
+          if (step.status === 'EXPIRED') continue;
+          let stepEl = document.getElementById(`step-card-${step._id}`);
           if (!stepEl) {
-            stepEl = renderStepCard(runId, step);
+            stepEl = document.createElement('div');
+            stepEl.id = `step-card-${step._id}`;
+            stepEl.className = 'agent-card-container';
             botMsg.appendChild(stepEl);
             scrollToBottom();
-          } else {
-            updateStepCard(stepEl, runId, step);
           }
+          updateStepCardContent(stepEl, runId, step);
         }
 
-        // Render any new artifacts (3D models)
         for (const art of artifacts) {
-          const artKey = art._id || art.fileName;
-          if (!renderedArtifacts.has(artKey)) {
-            renderedArtifacts.add(artKey);
-            const artEl = render3DArtifactCard(runId, art);
-            botMsg.appendChild(artEl);
-            scrollToBottom();
-          }
+          const version = `${art.fileSize}-${art.updatedAt}`;
+          if (renderedArtifacts.get(art._id) === version) continue;
+          renderedArtifacts.set(art._id, version);
+          document.getElementById(`art-card-${art._id}`)?.remove();
+          const artEl = render3DArtifactCard(runId, art, run);
+          botMsg.appendChild(artEl);
+          scrollToBottom();
         }
 
-        if (run.status === 'AWAITING_APPROVAL') {
-          pollCount = 0; // Reset counter while awaiting human decision
-          bubble.innerHTML = `
-            <div style="color: #d97706; font-size: 13px; font-weight: 500;">
-              <i class="fa-solid fa-shield-halved"></i>
-              <span>CLI approval required. Please review the command below to authorize execution.</span>
-            </div>
-          `;
-        } else if (run.status === 'SUCCEEDED') {
-          isFinished = true;
-          bubble.innerHTML = `
-            <div style="color: #059669; font-size: 13px; font-weight: 600;">
-              <i class="fa-solid fa-circle-check"></i>
-              <span>3D Model & Unity compilation pipeline completed successfully!</span>
-            </div>
-          `;
-        } else if (run.status === 'FAILED' || run.status === 'CANCELLED') {
-          isFinished = true;
-          bubble.innerHTML = `
-            <div style="color: #dc2626; font-size: 13px;">
-              <i class="fa-solid fa-circle-xmark"></i>
-              <span>AI Agent run ${run.status.toLowerCase()}: ${escapeHtml(run.error || 'Execution stopped')}</span>
-            </div>
-          `;
+        renderRunStatus(bubble, runId, run);
+
+        if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(run.status)) {
+          stopped = true;
+          delete window.agentRunPollers[runId];
         }
       } catch (err) {
+        errorsInARow++;
         console.warn('Agent poll error:', err);
+        if (errorsInARow >= 5) {
+          bubble.innerHTML = `<div style="color:#dc2626;font-size:13px;"><i class="fa-solid fa-plug-circle-xmark"></i>
+            Lost connection to the server. <button type="button" class="btn-agent-link" onclick="window.agentRunPollers['${runId}']?.(true)">Reconnect</button></div>`;
+          stopped = true;
+        }
       }
     };
 
-    window.agentRunPollers[runId] = async () => {
-      clearTimeout(pollTimeout);
+    const loop = async () => {
       await doPoll();
+      if (!stopped) timer = setTimeout(loop, 1500);
     };
 
-    while (!isFinished && pollCount < maxPolls) {
-      pollCount++;
-      await doPoll();
-      if (isFinished) {
-        delete window.agentRunPollers[runId];
-        break;
-      }
-      await new Promise(r => { pollTimeout = setTimeout(r, 1500); });
+    // Called after Allow/Deny/Retry to refresh at once (restart = resume a stopped poller)
+    window.agentRunPollers[runId] = async (restart = false) => {
+      clearTimeout(timer);
+      if (restart) { stopped = false; errorsInARow = 0; }
+      if (!stopped) loop();
+    };
+
+    loop();
+  }
+
+  function renderRunStatus(bubble, runId, run) {
+    const used = run.providerUsed ? ` · designed by ${escapeHtml(run.providerUsed)}${run.modelUsed ? ' / ' + escapeHtml(run.modelUsed) : ''}` : '';
+    if (run.status === 'RUNNING') {
+      bubble.innerHTML = `<div style="display:flex;align-items:center;gap:8px;color:#0284c7;font-size:13px;">
+        <i class="fa-solid fa-gear fa-spin"></i><span>Working...${used}</span>
+        <button type="button" class="btn-agent-link" onclick="window.cancelAgentRun('${runId}')">Cancel</button></div>`;
+    } else if (run.status === 'AWAITING_APPROVAL') {
+      bubble.innerHTML = `<div style="color:#d97706;font-size:13px;font-weight:500;">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>Approval needed: review the command below and click Allow.${used}</span>
+        <button type="button" class="btn-agent-link" onclick="window.cancelAgentRun('${runId}')">Cancel run</button></div>`;
+    } else if (run.status === 'COMPLETED') {
+      const where = run.modelOutput?.prefabPath || run.modelOutput?.assetFolder || '';
+      bubble.innerHTML = `<div style="color:#059669;font-size:13px;font-weight:600;">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>Model generated in Unity${where ? `: <code>${escapeHtml(where)}</code>` : ''}${used}</span></div>`;
+    } else if (run.status === 'FAILED' || run.status === 'CANCELLED') {
+      bubble.innerHTML = `<div style="color:#dc2626;font-size:13px;line-height:1.5;">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <strong>Run ${run.status.toLowerCase()}.</strong>
+        <pre class="agent-error-pre">${escapeHtml(run.error || 'Execution stopped')}</pre>
+        <button type="button" class="btn-agent-allow" style="margin-top:6px" onclick="window.retryAgentRun('${runId}')">
+          <i class="fa-solid fa-rotate-right"></i> Retry
+        </button></div>`;
     }
-  }
-
-  // Render Step Card Element
-  function renderStepCard(runId, step) {
-    const card = document.createElement('div');
-    const stepKey = step._id || `${runId}_${step.index}`;
-    card.id = `step-card-${stepKey}`;
-    card.className = 'agent-card-container';
-    updateStepCardContent(card, runId, step);
-    return card;
-  }
-
-  function updateStepCard(card, runId, step) {
-    updateStepCardContent(card, runId, step);
   }
 
   function updateStepCardContent(card, runId, step) {
     const risk = (step.risk || 'medium').toLowerCase();
-    const isAwaiting = step.status === 'PROPOSED' || step.status === 'AWAITING_APPROVAL';
-    const isRunning = step.status === 'RUNNING';
-    const isDone = step.status === 'SUCCEEDED';
-    const isDenied = step.status === 'DENIED';
-
     let actionsHtml = '';
-    if (isAwaiting) {
+
+    if (step.status === 'PROPOSED') {
       actionsHtml = `
         <div class="agent-card-actions">
-          <button type="button" class="btn-agent-allow" onclick="window.submitAgentDecision('${runId}', '${step._id}', 'allow')">
-            <i class="fa-solid fa-terminal"></i> Allow (Execute CLI)
+          <button type="button" class="btn-agent-allow" onclick="window.submitAgentDecision(this, '${runId}', '${step._id}', 'allow')">
+            <i class="fa-solid fa-terminal"></i> Allow
           </button>
-          <button type="button" class="btn-agent-deny" onclick="window.submitAgentDecision('${runId}', '${step._id}', 'deny')">
-            <i class="fa-solid fa-ban"></i> Deny Command
+          <button type="button" class="btn-agent-deny" onclick="window.submitAgentDecision(this, '${runId}', '${step._id}', 'deny')">
+            <i class="fa-solid fa-ban"></i> ${step.optional ? 'Skip' : 'Deny'}
           </button>
-        </div>
-      `;
-    } else if (isRunning) {
-      let runningLabel = 'Executing command in background...';
-      if (step.tool === 'plan_model') {
-        runningLabel = 'Compiling 3D spatial manifest and geometry...';
-      } else if (step.tool === 'build_model_unity') {
-        runningLabel = 'Executing Unity CLI batchmode mesh compilation...';
-      } else if (step.tool === 'animate_model_unity') {
-        runningLabel = 'Applying kinematic animation rig in Unity...';
-      } else if (step.tool === 'import_to_unity') {
-        runningLabel = 'Importing 3D asset into Unity project...';
-      }
-      actionsHtml = `
-        <div class="agent-status-pill running">
-          <i class="fa-solid fa-gear fa-spin"></i> ${escapeHtml(runningLabel)}
-        </div>
-      `;
-    } else if (isDone) {
-      actionsHtml = `
-        <div class="agent-status-pill completed">
-          <i class="fa-solid fa-check"></i> Executed Successfully
-        </div>
-      `;
-    } else if (isDenied) {
-      actionsHtml = `
-        <div class="agent-status-pill denied">
-          <i class="fa-solid fa-ban"></i> Execution Denied by User
-        </div>
-      `;
+        </div>`;
+    } else if (step.status === 'RUNNING' || step.status === 'APPROVED') {
+      const labels = {
+        plan_model: 'AI is designing the model (this can take up to a minute)...',
+        build_model_unity: 'Unity is building the model (batch mode can take a few minutes on first run)...',
+        open_in_unity: 'Launching Unity Editor...'
+      };
+      actionsHtml = `<div class="agent-status-pill running"><i class="fa-solid fa-gear fa-spin"></i> ${escapeHtml(labels[step.tool] || 'Running...')}</div>`;
+    } else if (step.status === 'SUCCEEDED') {
+      actionsHtml = `<div class="agent-status-pill completed"><i class="fa-solid fa-check"></i> Done</div>`;
+    } else if (step.status === 'DENIED') {
+      actionsHtml = `<div class="agent-status-pill denied"><i class="fa-solid fa-ban"></i> ${step.optional ? 'Skipped' : 'Denied'}</div>`;
+    } else if (step.status === 'FAILED' || step.status === 'TIMED_OUT') {
+      actionsHtml = `<div class="agent-status-pill denied"><i class="fa-solid fa-circle-xmark"></i> Failed</div>`;
     }
+
+    const output = step.outputTail && ['SUCCEEDED', 'FAILED', 'TIMED_OUT'].includes(step.status)
+      ? `<details class="agent-output" ${step.status !== 'SUCCEEDED' ? 'open' : ''}><summary>Output</summary><pre>${escapeHtml(step.outputTail)}</pre></details>`
+      : '';
 
     card.innerHTML = `
       <div class="agent-card-header">
         <div class="agent-card-title">
           <i class="fa-solid fa-cube"></i>
-          <span>Step ${step.index || 1}: ${escapeHtml(step.tool)}</span>
+          <span>Step ${step.index || 1}: ${escapeHtml(STEP_LABELS[step.tool] || step.tool)}</span>
           <span class="agent-step-pill">${escapeHtml(step.status)}</span>
         </div>
-        <span class="risk-badge ${risk}">
-          <i class="fa-solid fa-shield-halved"></i> ${risk} risk
-        </span>
+        <span class="risk-badge ${risk}"><i class="fa-solid fa-shield-halved"></i> ${risk} risk</span>
       </div>
-
-      <div class="agent-reason-quote">
-        ${escapeHtml(step.reason || 'Preparing model synthesis')}
-      </div>
-
-      ${step.cwd ? `
-        <div class="agent-cwd-row">
-          <i class="fa-regular fa-folder-open"></i>
-          <span>Working Dir: ${escapeHtml(step.cwd)}</span>
-        </div>
-      ` : ''}
-
-      ${step.command ? `
-        <div class="agent-cmd-box">
-          <code>${escapeHtml(step.command)}</code>
-        </div>
-      ` : ''}
-
+      <div class="agent-reason-quote">${escapeHtml(step.reason || '')}</div>
+      ${step.cwd ? `<div class="agent-cwd-row"><i class="fa-regular fa-folder-open"></i><span>Working Dir: ${escapeHtml(step.cwd)}</span></div>` : ''}
+      ${step.command ? `<div class="agent-cmd-box"><code>${escapeHtml(step.command)}</code></div>` : ''}
       ${actionsHtml}
-    `;
+      ${output}`;
   }
 
-  // Submit User Decision for Human-In-The-Loop Approval
-  window.submitAgentDecision = async function(runId, stepId, decision) {
+  async function agentPost(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body || {})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || `HTTP ${res.status}`);
+    return data;
+  }
+
+  // Human-in-the-loop approval
+  window.submitAgentDecision = async function(btn, runId, stepId, decision) {
+    const box = btn?.closest('.agent-card-actions');
+    box?.querySelectorAll('button').forEach(b => { b.disabled = true; });
     try {
-      const res = await fetch(`/api/agent/runs/${runId}/steps/${stepId}/decision`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          decision,
-          decisionNote: decision === 'deny' ? 'User denied CLI command' : undefined
-        })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        showWorkspaceToast(data.message || 'Failed to submit decision', 'error');
-      } else {
-        showWorkspaceToast(decision === 'allow' ? 'Command approved and executing...' : 'Command denied.', 'info');
-        // Trigger immediate polling refresh to update step state in UI
-        if (typeof window.agentRunPollers?.[runId] === 'function') {
-          window.agentRunPollers[runId]();
-        }
-      }
+      await agentPost(`/api/agent/runs/${runId}/steps/${stepId}/decision`, { decision });
+      showWorkspaceToast(decision === 'allow' ? 'Approved – running...' : 'Step denied.', 'info');
     } catch (err) {
-      showWorkspaceToast('Error submitting decision: ' + err.message, 'error');
+      showWorkspaceToast(err.message, 'error');
+      box?.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    }
+    window.agentRunPollers?.[runId]?.(true);
+  };
+
+  window.retryAgentRun = async function(runId) {
+    try {
+      await agentPost(`/api/agent/runs/${runId}/retry`);
+      showWorkspaceToast('Retrying...', 'info');
+      window.agentRunPollers?.[runId]?.(true);
+    } catch (err) {
+      showWorkspaceToast('Retry failed: ' + err.message, 'error');
+    }
+  };
+
+  window.cancelAgentRun = async function(runId) {
+    try {
+      await agentPost(`/api/agent/runs/${runId}/cancel`);
+      showWorkspaceToast('Run cancelled.', 'info');
+      window.agentRunPollers?.[runId]?.(true);
+    } catch (err) {
+      showWorkspaceToast('Cancel failed: ' + err.message, 'error');
+    }
+  };
+
+  window.openInUnity = async function(runId) {
+    try {
+      const data = await agentPost(`/api/agent/runs/${runId}/open-unity`);
+      showWorkspaceToast(data.message || 'Unity Editor is starting...', 'success');
+    } catch (err) {
+      showWorkspaceToast('Could not open Unity: ' + err.message, 'error');
+    }
+  };
+
+  // Artifacts need the auth header, so download through fetch instead of a plain link.
+  window.downloadAgentArtifact = async function(artifactId, fileName) {
+    try {
+      const res = await fetch(`/api/agent/artifacts/${artifactId}`, { headers: authHeaders() });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || 'model.glb';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) {
+      showWorkspaceToast('Download failed: ' + err.message, 'error');
     }
   };
 
   // Render 3D Asset Viewport with Three.js & GLTFLoader
-  function render3DArtifactCard(runId, art) {
+  function render3DArtifactCard(runId, art, run) {
     const card = document.createElement('div');
     card.className = 'agent-3d-card';
-    const canvasId = 'canvas_3d_' + (art._id || Date.now());
+    card.id = `art-card-${art._id}`;
+    const canvasId = 'canvas_3d_' + art._id + '_' + Date.now();
     const artUrl = `/api/agent/artifacts/${art._id}`;
+    const inUnity = run?.modelOutput?.prefabPath;
 
     card.innerHTML = `
       <div class="agent-3d-header">
         <div class="agent-3d-title">
           <i class="fa-solid fa-cubes" style="color: #0284c7;"></i>
-          <span>Generated 3D Asset: ${escapeHtml(art.fileName)}</span>
+          <span>3D preview: ${escapeHtml(run?.modelOutput?.prefabPath ? run.modelOutput.prefabPath.split('/').pop() : art.fileName)}</span>
         </div>
-        <span class="agent-step-pill" style="background: #e0f2fe; color: #0284c7;">
-          ${(art.fileSize / 1024).toFixed(1)} KB
-        </span>
+        <span class="agent-step-pill" style="background: #e0f2fe; color: #0284c7;">${(art.fileSize / 1024).toFixed(1)} KB</span>
       </div>
-
       <div class="agent-3d-canvas-wrap">
         <canvas id="${canvasId}" class="agent-3d-canvas"></canvas>
-        <div class="agent-3d-overlay-badge">WebGL 2.0 · Three.js Orbit Controls</div>
+        <div class="agent-3d-overlay-badge">Same model as in Unity · drag to orbit</div>
         <div class="agent-3d-controls-bar">
-          <button type="button" class="btn-viewport-ctrl" id="btn-wf-${canvasId}" title="Toggle Wireframe">
-            <i class="fa-solid fa-border-none"></i>
-          </button>
-          <button type="button" class="btn-viewport-ctrl" id="btn-rot-${canvasId}" title="Toggle Auto-Rotate">
-            <i class="fa-solid fa-rotate"></i>
-          </button>
-          <button type="button" class="btn-viewport-ctrl" id="btn-rst-${canvasId}" title="Reset Camera">
-            <i class="fa-solid fa-arrows-to-dot"></i>
-          </button>
+          <button type="button" class="btn-viewport-ctrl" id="btn-wf-${canvasId}" title="Toggle Wireframe"><i class="fa-solid fa-border-none"></i></button>
+          <button type="button" class="btn-viewport-ctrl" id="btn-rot-${canvasId}" title="Toggle Auto-Rotate"><i class="fa-solid fa-rotate"></i></button>
+          <button type="button" class="btn-viewport-ctrl" id="btn-rst-${canvasId}" title="Reset Camera"><i class="fa-solid fa-arrows-to-dot"></i></button>
         </div>
       </div>
-
       <div class="agent-3d-toolbar">
         <div class="agent-3d-actions-group">
-          <a href="${artUrl}" download="${escapeHtml(art.fileName)}" class="btn-3d-download">
+          <button type="button" class="btn-3d-download" onclick="window.downloadAgentArtifact('${art._id}', '${escapeHtml((run?.modelOutput?.prefabPath || 'model').split('/').pop().replace('.prefab', '') + '.glb')}')">
             <i class="fa-solid fa-download"></i> Download .GLB
-          </a>
-          <button type="button" class="btn-unity-open" onclick="window.openInUnity('${runId}')">
-            <i class="fa-brands fa-unity"></i> Open in Unity Project
           </button>
+          ${inUnity ? `<button type="button" class="btn-unity-open" onclick="window.openInUnity('${runId}')"><i class="fa-brands fa-unity"></i> Open in Unity</button>` : ''}
         </div>
-      </div>
-    `;
+      </div>`;
 
-    setTimeout(() => {
-      initArtifactThreeScene(canvasId, artUrl);
-    }, 100);
-
+    setTimeout(() => initArtifactThreeScene(canvasId, artUrl), 100);
     return card;
   }
 
-  // Interactive Three.js Scene Loader for Generated 3D Asset
+  // Interactive Three.js Scene Loader for Generated 3D Asset (plays the baked animations)
   function initArtifactThreeScene(canvasId, glbUrl) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof THREE === 'undefined') return;
@@ -980,98 +1050,100 @@ Your responsibilities:
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0f172a);
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
-    camera.position.set(0, 1.5, 3.5);
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.01, 1000);
+    camera.position.set(2.2, 1.6, 3.2);
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3;
+    renderer.toneMappingExposure = 1.1;
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 2.0;
+    controls.autoRotateSpeed = 1.5;
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444455, 1.0);
-    scene.add(hemiLight);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6);
+    key.position.set(5, 10, 7);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.6);
+    rim.position.set(-5, 3, -5);
+    scene.add(rim);
 
-    const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.5);
-    dirLight1.position.set(5, 10, 7);
-    scene.add(dirLight1);
-
-    const dirLight2 = new THREE.DirectionalLight(0xc084fc, 0.8);
-    dirLight2.position.set(-5, -5, -5);
-    scene.add(dirLight2);
-
-    const gridHelper = new THREE.GridHelper(10, 20, 0x0284c7, 0x1e293b);
-    gridHelper.position.y = -0.5;
-    scene.add(gridHelper);
+    const grid = new THREE.GridHelper(10, 20, 0x0284c7, 0x1e293b);
+    scene.add(grid);
 
     let loadedModel = null;
+    let mixer = null;
     let isWireframe = false;
+    const clock = new THREE.Clock();
+
+    const showFallback = (msg) => {
+      const geom = new THREE.BoxGeometry(1, 1, 1);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xef4444, wireframe: true });
+      loadedModel = new THREE.Mesh(geom, mat);
+      scene.add(loadedModel);
+      const badge = wrap.querySelector('.agent-3d-overlay-badge');
+      if (badge) badge.textContent = msg;
+    };
 
     if (typeof THREE.GLTFLoader !== 'undefined') {
       const loader = new THREE.GLTFLoader();
+      loader.setRequestHeader(authHeaders()); // artifacts are protected by the admin token
       loader.load(
         glbUrl,
         (gltf) => {
           loadedModel = gltf.scene;
+          // Fit: scale to ~2 units, stand on the grid, centre horizontally
           const box = new THREE.Box3().setFromObject(loadedModel);
           const size = box.getSize(new THREE.Vector3());
-          const maxDim = Math.max(size.x, size.y, size.z);
-          const scale = maxDim > 0 ? 1.8 / maxDim : 1;
-          loadedModel.scale.set(scale, scale, scale);
-
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const s = 2 / maxDim;
+          loadedModel.scale.setScalar(s);
           const center = box.getCenter(new THREE.Vector3());
-          loadedModel.position.sub(center.multiplyScalar(scale));
-
+          loadedModel.position.set(-center.x * s, -box.min.y * s, -center.z * s);
           scene.add(loadedModel);
+          controls.target.set(0, (size.y * s) / 2, 0);
+          controls.update();
+
+          if (gltf.animations && gltf.animations.length) {
+            mixer = new THREE.AnimationMixer(loadedModel);
+            gltf.animations.forEach(clip => mixer.clipAction(clip).play());
+          }
         },
         undefined,
         (err) => {
-          console.warn('GLTFLoader fallback:', err);
-          const geom = new THREE.BoxGeometry(1, 1, 1);
-          const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 });
-          loadedModel = new THREE.Mesh(geom, mat);
-          scene.add(loadedModel);
+          console.warn('GLTFLoader error:', err);
+          showFallback('Could not load the model file (see browser console)');
         }
       );
     } else {
-      const geom = new THREE.BoxGeometry(1, 1, 1);
-      const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 });
-      loadedModel = new THREE.Mesh(geom, mat);
-      scene.add(loadedModel);
+      showFallback('GLTFLoader script did not load');
     }
 
-    const btnWf = document.getElementById(`btn-wf-${canvasId}`);
-    btnWf?.addEventListener('click', () => {
+    document.getElementById(`btn-wf-${canvasId}`)?.addEventListener('click', () => {
       isWireframe = !isWireframe;
-      if (loadedModel) {
-        loadedModel.traverse((child) => {
-          if (child.isMesh && child.material) {
-            child.material.wireframe = isWireframe;
-          }
-        });
-      }
+      loadedModel?.traverse((child) => {
+        if (child.isMesh && child.material) child.material.wireframe = isWireframe;
+      });
     });
-
-    const btnRot = document.getElementById(`btn-rot-${canvasId}`);
-    btnRot?.addEventListener('click', () => {
+    document.getElementById(`btn-rot-${canvasId}`)?.addEventListener('click', () => {
       controls.autoRotate = !controls.autoRotate;
     });
-
-    const btnRst = document.getElementById(`btn-rst-${canvasId}`);
-    btnRst?.addEventListener('click', () => {
-      camera.position.set(0, 1.5, 3.5);
-      controls.target.set(0, 0, 0);
+    document.getElementById(`btn-rst-${canvasId}`)?.addEventListener('click', () => {
+      camera.position.set(2.2, 1.6, 3.2);
       controls.update();
     });
 
     function animate() {
+      if (!document.body.contains(canvas)) { renderer.dispose(); return; } // card removed
       requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      if (mixer) mixer.update(dt);
       controls.update();
       renderer.render(scene, camera);
     }
@@ -1085,24 +1157,6 @@ Your responsibilities:
       }
     });
   }
-
-  // Open Model in Unity Project
-  window.openInUnity = async function(runId) {
-    try {
-      showWorkspaceToast('Launching Unity 3D Project Editor...', 'info');
-      const res = await fetch(`/api/agent/runs`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          prompt: 'open_in_unity',
-          jobId: 'unity_open_' + Date.now()
-        })
-      });
-      showWorkspaceToast('Unity Editor process started.', 'success');
-    } catch (err) {
-      showWorkspaceToast('Failed to open Unity: ' + err.message, 'error');
-    }
-  };
 
   // --- Gemini AI Request Handler ---
   async function handleGeminiSend(text) {

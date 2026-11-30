@@ -217,6 +217,12 @@
 
               <!-- Right Actions: Engine Toggle, Mic, Light Purple Send Button -->
               <div class="input-actions-right">
+                <!-- 3D Agent: which AI model designs the 3D model (filled from /api/agent/providers) -->
+                <div class="agent-model-picker" id="agentModelPicker" title="AI model that designs the 3D model">
+                  <i class="fa-solid fa-microchip"></i>
+                  <select id="agentProviderSelect" aria-label="AI provider"></select>
+                  <input type="text" id="agentModelInput" aria-label="Model name (optional)" placeholder="model" spellcheck="false" />
+                </div>
                 <button type="button" class="engine-select-pill" id="modeSwitchBtn" title="Switch AI Engine">
                   <span class="engine-dot"></span>
                   <span id="activeEngineChip">Gemini</span>

@@ -8,7 +8,12 @@ const connectDB    = require("./config/db");
 const errorHandler = require("./middleware/errorHandler");
 
 // ── Environment ───────────────────────────────────────────────────────────────
+// Load Backend/.env first, then the project-root .env. dotenv never overrides a
+// value that is already set, so Backend/.env wins on conflicts. Previously only
+// Backend/.env was loaded, which silently dropped UNITY_EDITOR_PATH /
+// UNITY_PROJECT_PATH (they live in the root .env) and Unity never ran.
 dotenv.config({ path: path.join(__dirname, "..", ".env") });
+dotenv.config({ path: path.join(__dirname, "..", "..", ".env") });
 
 // Fail fast if secrets are missing — never fall back to insecure defaults
 if (!process.env.JWT_SECRET) {

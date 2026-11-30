@@ -4933,3 +4933,65 @@ html, body {
   background: #e2e8f0;
   color: #0284c7;
 }
+
+/* ── 3D Agent pipeline additions ─────────────────────────────────────────── */
+.agent-model-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
+  font-size: 12px;
+  color: #0284c7;
+}
+.agent-model-picker select,
+.agent-model-picker input {
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: #0f172a;
+  outline: none;
+}
+.agent-model-picker select { max-width: 150px; cursor: pointer; }
+.agent-model-picker input { width: 120px; border-left: 1px solid #e2e8f0; padding-left: 6px; }
+.agent-model-picker input:disabled { opacity: 0.4; }
+
+.agent-setup-warning {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.agent-setup-warning ul { margin: 4px 0 4px 18px; padding: 0; }
+
+.agent-output { margin-top: 8px; font-size: 12px; }
+.agent-output summary { cursor: pointer; color: #475569; }
+.agent-output pre,
+.agent-error-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  margin: 6px 0 0;
+}
+.btn-agent-link {
+  border: none;
+  background: none;
+  color: #0284c7;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  margin-left: 8px;
+}
+.agent-card-actions button:disabled { opacity: 0.5; cursor: wait; }
