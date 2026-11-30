@@ -116,8 +116,12 @@ async function runTests() {
   // 3. ADMIN AUTHENTICATION
   section("3. ADMIN AUTHENTICATION");
   {
-    const adminEmail = process.env.ADMIN_EMAIL || "ather3dadmin@gmail.com";
-    const adminPass = process.env.ADMIN_PASSWORD || "Ather3D@Admin2026";
+    const adminEmail = process.env.ADMIN_EMAIL;
+    const adminPass = process.env.ADMIN_PASSWORD;
+    if (!adminEmail || !adminPass) {
+      fail('Admin credentials missing', 'Set ADMIN_EMAIL and ADMIN_PASSWORD in .env');
+      return;
+    }
     const r = await req("POST", "/api/users/login", { body: { email: adminEmail, password: adminPass } });
 
     if (r.status === 200 && r.data?.token && r.data?.user?.role === "admin") {

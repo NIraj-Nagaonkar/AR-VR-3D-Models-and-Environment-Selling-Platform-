@@ -99,9 +99,11 @@ async function run() {
   {
     // Valid admin login
     const rAdmin = await req("POST", "/users/login", {
-      body: { email: process.env.ADMIN_EMAIL || "admin@example.com", password: process.env.ADMIN_PASSWORD || "changeme" }
+      body: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }
     });
-    if (rAdmin.status === 200 && rAdmin.data.token && rAdmin.data.user?.role === "admin") {
+    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+      fail("Admin login", "ADMIN_EMAIL or ADMIN_PASSWORD missing from .env");
+    } else if (rAdmin.status === 200 && rAdmin.data.token && rAdmin.data.user?.role === "admin") {
       adminToken = rAdmin.data.token;
       pass("Admin login → 200 + token + role=admin");
     } else {
@@ -110,7 +112,7 @@ async function run() {
 
     // Wrong password
     const r2 = await req("POST", "/users/login", {
-      body: { email: process.env.ADMIN_EMAIL || "admin@example.com", password: "wrongpass" }
+      body: { email: process.env.ADMIN_EMAIL, password: "wrongpass" }
     });
     r2.status === 401 && r2.data.code === "AUTH_REQUIRED"
       ? pass("Login wrong password → 401 AUTH_REQUIRED")

@@ -189,7 +189,7 @@ function loadAdminProfileData() {
         const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
         const user = session.user || {};
         const adminName = user.name || 'Admin';
-        const adminEmail = user.email || 'ather3dadmin@gmail.com';
+        const adminEmail = user.email || '';
 
         // Compute initials (e.g. "Admin" -> "AD", "Niraj Nagaonkar" -> "NN")
         let initials = 'AD';
