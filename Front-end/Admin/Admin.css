@@ -304,6 +304,144 @@ header {
     opacity: 0.85;
 }
 
+.asset-preview img,
+.asset-preview video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.section-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.lw-section-title {
+    position: relative;
+    padding-bottom: 10px;
+    margin-bottom: 0;
+}
+
+.lw-section-title::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 56px;
+    height: 4px;
+    background: var(--primary-purple);
+    border-radius: 2px;
+}
+
+.lw-banner-card {
+    background: var(--white);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    margin-bottom: 1.5rem;
+}
+
+.lw-empty-card {
+    cursor: pointer;
+}
+
+.lw-banner-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px rgba(15, 23, 42, 0.1);
+}
+
+.lw-banner-media {
+    position: relative;
+    width: 100%;
+    height: 240px;
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    overflow: hidden;
+}
+
+.lw-banner-media img,
+.lw-banner-media video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.lw-add-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    background: linear-gradient(135deg, #e0f2fe 0%, #dbeafe 100%);
+    border-bottom: 1px solid var(--border-light);
+    color: #0f172a;
+}
+
+.lw-add-circle {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--primary-purple);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.2);
+}
+
+.lw-add-label {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.lw-add-sub {
+    font-size: 0.88rem;
+    color: #475569;
+}
+
+.lw-banner-body {
+    padding: 1.5rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.lw-banner-body h3 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-dark);
+    margin: 0;
+}
+
+.lw-banner-body p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin: 0;
+}
+
+.lw-banner-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.75rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.lw-banner-link {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--primary-purple);
+}
+
 .asset-badge {
     position: absolute;
     top: 1rem;

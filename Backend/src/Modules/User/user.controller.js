@@ -1,7 +1,49 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 const User = require("./user.model");
+
+async function sendPasswordResetEmail({ to, name, resetUrl }) {
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const host = process.env.SMTP_HOST;
+  if (!user || !pass) return { sent: false, reason: "SMTP_NOT_CONFIGURED" };
+
+  const port = Number(process.env.SMTP_PORT) || 587;
+  const transportConfig = host
+    ? { host, port, secure: port === 465, auth: { user, pass } }
+    : { service: "gmail", auth: { user, pass } };
+
+  const transporter = nodemailer.createTransport(transportConfig);
+  const from = process.env.SMTP_FROM || `"Aether3D" <${user}>`;
+  const rawName = name || "there";
+  const safeHtmlName = String(rawName)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject: "Reset your Aether3D password",
+    text: `Hi ${rawName},\n\nClick the link below to reset your Aether3D password (valid for 1 hour):\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0f172a;color:#e2e8f0;border-radius:10px;">
+        <h2 style="margin:0 0 12px;color:#38bdf8;">Aether3D Password Reset</h2>
+        <p style="margin:0 0 16px;line-height:1.5;">Hi ${safeHtmlName},</p>
+        <p style="margin:0 0 20px;line-height:1.5;">Click the button below to set a new password. This link expires in 1 hour.</p>
+        <a href="${resetUrl}" style="display:inline-block;padding:12px 22px;background:#0284c7;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Reset Password</a>
+        <p style="margin:20px 0 0;font-size:12px;color:#94a3b8;word-break:break-all;">Or copy this link: ${resetUrl}</p>
+      </div>
+    `,
+  });
+
+  console.log(`[Auth] Password reset email sent to ${to}`);
+  return { sent: true };
+}
 
 const generateToken = (user) =>
   jwt.sign(
@@ -118,10 +160,22 @@ const forgotPassword = async (req, res, next) => {
 
     // Build reset URL using fixed APP_URL setting instead of request's Host header
     const baseUrl  = (process.env.APP_URL || "http://localhost:5000").replace(/\/+$/, "");
-    const resetUrl  = `${baseUrl}/Login/reset-password.html?token=${rawToken}`;
+    const resetUrl = `${baseUrl}/Login/reset-password.html?token=${rawToken}`;
 
-    // Log to server console only in development (no email service configured)
-    if (process.env.NODE_ENV === "development") {
+    // Send email if SMTP is configured
+    let emailSent = false;
+    try {
+      const mailRes = await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl });
+      emailSent = mailRes.sent;
+      if (!mailRes.sent && process.env.NODE_ENV !== "development") {
+        console.warn(`[Auth] Password reset requested for ${user.email}, but SMTP_USER/SMTP_PASS are not configured in .env.`);
+      }
+    } catch (mailErr) {
+      console.error("[Auth] Failed to send password reset email:", mailErr.message);
+    }
+
+    // Log to server console in development when no email service is configured
+    if (!emailSent && process.env.NODE_ENV === "development") {
       console.log("\n========== PASSWORD RESET LINK (DEV) ==========");
       console.log(`User : ${user.email}`);
       console.log(`Link : ${resetUrl}`);

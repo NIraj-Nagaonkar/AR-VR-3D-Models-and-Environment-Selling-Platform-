@@ -169,11 +169,6 @@ function showAdminToast(msg, type = 'info') {
     setTimeout(() => t.remove(), 3500);
 }
 
-function showNotifications() {
-    closeMenuDropdown();
-    showAdminToast('No new notifications at this time.', 'info');
-}
-
 function visitClientDashboard() {
     closeMenuDropdown();
     window.location.href = '/Customer/Customer.html';
@@ -716,8 +711,252 @@ async function loadRequestsFromServer() {
     }
 }
 
-// Initialize admin profile and load real requests on page load
+const CATEGORY_FILTER_MAP = {
+    '3D Model': '3d',
+    '2D Model': '2d',
+    'AR': 'ar',
+    'VR': 'vr',
+    'Environment': 'twins',
+};
+
+async function uploadMediaToGridFs(file, token) {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/media/upload', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: fd,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Media upload failed');
+    }
+    return data.file;
+}
+
+async function publishCatalogAsset({ title, category, description, price, format, mediaFile, posterFile, submitBtn, onSuccess }) {
+    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
+    const token = session.token || '';
+    if (!token) {
+        showAdminToast('Session expired. Please log in again.', 'error');
+        return;
+    }
+    if (!mediaFile) {
+        showAdminToast('Please choose an image or video file.', 'error');
+        return;
+    }
+
+    const origHtml = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading to server...';
+
+    try {
+        const uploadedMedia = await uploadMediaToGridFs(mediaFile, token);
+        let thumbnailUrl = '';
+        let thumbnailFileId = '';
+
+        if (posterFile) {
+            const uploadedPoster = await uploadMediaToGridFs(posterFile, token);
+            thumbnailUrl = uploadedPoster.url;
+            thumbnailFileId = uploadedPoster.id;
+        } else if (uploadedMedia.kind === 'image') {
+            thumbnailUrl = uploadedMedia.url;
+        }
+
+        const prodRes = await fetch('/api/products', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+                title,
+                category,
+                description,
+                price,
+                format,
+                previewUrl: uploadedMedia.url,
+                thumbnailUrl,
+                mediaType: uploadedMedia.kind,
+                mediaFileId: uploadedMedia.id,
+                thumbnailFileId,
+                status: 'published',
+            }),
+        });
+        const prodData = await prodRes.json();
+        if (!prodRes.ok || !prodData.success) {
+            throw new Error(prodData.message || 'Failed to publish');
+        }
+
+        if (onSuccess) onSuccess();
+        showAdminToast(`"${title}" saved to server & published!`, 'success');
+        await loadPublishedModelsFromServer();
+    } catch (err) {
+        showAdminToast(err.message || 'Upload failed.', 'error');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origHtml;
+    }
+}
+
+function openUploadModelModal(defaultCategory = '3D Model') {
+    const sel = document.getElementById('uploadModelCategory');
+    if (sel) sel.value = defaultCategory;
+    openModal('uploadModelModal');
+}
+
+async function handlePublishModel(event) {
+    event.preventDefault();
+    const formatRaw = document.getElementById('uploadModelFormat')?.value || '';
+    await publishCatalogAsset({
+        title: document.getElementById('uploadModelTitle')?.value?.trim(),
+        category: document.getElementById('uploadModelCategory')?.value || '3D Model',
+        description: document.getElementById('uploadModelDescription')?.value?.trim() || '',
+        price: Number(document.getElementById('uploadModelPrice')?.value || 0),
+        format: formatRaw.split(',').map(s => s.trim()).filter(Boolean),
+        mediaFile: document.getElementById('uploadMediaFile')?.files?.[0],
+        posterFile: document.getElementById('uploadPosterFile')?.files?.[0],
+        submitBtn: document.getElementById('uploadModelSubmitBtn'),
+        onSuccess: () => {
+            document.getElementById('uploadModelForm')?.reset();
+            closeModal('uploadModelModal');
+        },
+    });
+}
+
+async function deletePublishedModel(productId) {
+    if (!confirm('Delete this published item and its media from server?')) return;
+    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
+    const token = session.token || '';
+    try {
+        const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Failed to delete model');
+        }
+        showAdminToast('Model and server media deleted.', 'info');
+        await loadPublishedModelsFromServer();
+    } catch (err) {
+        showAdminToast(err.message || 'Delete failed.', 'error');
+    }
+}
+
+function buildAdminProductCard(p) {
+    const card = document.createElement('div');
+    card.className = 'asset-card';
+    card.setAttribute('data-mongo-product', 'true');
+    card.setAttribute('data-category', CATEGORY_FILTER_MAP[p.category] || '3d');
+
+    const mediaUrl = p.previewUrl || p.thumbnailUrl || '../../Assets/Model_1.PNG';
+    const posterUrl = p.thumbnailUrl || '../../Assets/Model_1.PNG';
+    const isVideo = p.mediaType === 'video';
+    const tagsHtml = (Array.isArray(p.format) && p.format.length ? p.format : [p.category || 'Server'])
+        .map(t => `<span class="tag">${escapeHtml(t)}</span>`)
+        .join('');
+
+    card.innerHTML = `
+        <div class="asset-preview">
+            ${isVideo
+                ? `<video muted loop playsinline controls preload="metadata" poster="${escapeHtml(posterUrl)}"><source src="${escapeHtml(mediaUrl)}" type="video/mp4"></video>`
+                : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.title)}">`}
+            <div class="asset-badge">${escapeHtml(p.category || '3D Model')}</div>
+        </div>
+        <div class="asset-details">
+            <h4>${escapeHtml(p.title)}</h4>
+            <div class="asset-tags">${tagsHtml}</div>
+            <div class="asset-footer">
+                <span class="asset-price">${p.price > 0 ? '₹' + escapeHtml(p.price) : 'Server'}</span>
+                <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(p._id)}')">
+                    <i class="fa-solid fa-trash"></i> Delete
+                </button>
+            </div>
+        </div>
+    `;
+    return card;
+}
+
+async function loadPublishedModelsFromServer() {
+    const grid = document.getElementById('assetGridContainer');
+    const lwGrid = document.getElementById('latestWorkAdminGrid');
+    if (!grid && !lwGrid) return;
+
+    try {
+        const res = await fetch('/api/products?limit=50');
+        const data = await res.json();
+        if (!res.ok || !data.success) return;
+
+        const products = data.products || [];
+        const latestWorkItems = products.filter(p => p.category === 'Latest Work');
+        const catalogItems = products.filter(p => p.category !== 'Latest Work');
+
+        if (grid) {
+            grid.querySelectorAll('[data-mongo-product="true"]').forEach(el => el.remove());
+            for (let i = catalogItems.length - 1; i >= 0; i--) {
+                grid.prepend(buildAdminProductCard(catalogItems[i]));
+            }
+        }
+
+        if (lwGrid) {
+            if (latestWorkItems.length === 0) {
+                lwGrid.innerHTML = `
+                    <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button" tabindex="0">
+                        <div class="lw-banner-media lw-add-placeholder">
+                            <div class="lw-add-circle">
+                                <i class="fa-solid fa-plus"></i>
+                            </div>
+                            <span class="lw-add-label">Add your latest work</span>
+                            <span class="lw-add-sub">Click to upload a featured image or video to server</span>
+                        </div>
+                        <div class="lw-banner-body">
+                            <h3>Reshape Your Future with AR/VR</h3>
+                            <p>Publish a featured image or video here to showcase it on the Customer Portal.</p>
+                            <span class="lw-banner-link">Add your latest work &rarr;</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                lwGrid.innerHTML = latestWorkItems.map(item => {
+                    const mediaUrl = item.previewUrl || item.thumbnailUrl || '../../Assets/Model_1.PNG';
+                    const posterUrl = item.thumbnailUrl || '../../Assets/Model_1.PNG';
+                    const isVideo = item.mediaType === 'video';
+                    return `
+                        <div class="lw-banner-card">
+                            <div class="lw-banner-media">
+                                ${isVideo
+                                    ? `<video muted loop playsinline controls preload="metadata" poster="${escapeHtml(posterUrl)}"><source src="${escapeHtml(mediaUrl)}" type="video/mp4"></video>`
+                                    : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(item.title)}">`}
+                            </div>
+                            <div class="lw-banner-body">
+                                <h3>${escapeHtml(item.title)}</h3>
+                                <p>${escapeHtml(item.description || 'Featured AR/VR showcase stored on server.')}</p>
+                                <div class="lw-banner-footer">
+                                    <span class="lw-banner-link">Published to Customer Latest Work</span>
+                                    <div style="display:flex;gap:0.5rem;">
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('Latest Work')">
+                                            <i class="fa-solid fa-plus"></i> Add New
+                                        </button>
+                                        <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(item._id)}')">
+                                            <i class="fa-solid fa-trash"></i> Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+    } catch (err) {
+        console.warn('Could not load published models:', err.message);
+    }
+}
+
+// Initialize admin profile and load real requests & published models on page load
 document.addEventListener('DOMContentLoaded', () => {
     loadAdminProfileData();
     loadRequestsFromServer();
+    loadPublishedModelsFromServer();
 });

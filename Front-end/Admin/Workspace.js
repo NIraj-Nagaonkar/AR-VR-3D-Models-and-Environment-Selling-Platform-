@@ -1775,19 +1775,6 @@ Your responsibilities:
   const btnProfileLogout = document.getElementById('btnProfileLogout');
   const modalLinkAdminDashboard = document.getElementById('modalLinkAdminDashboard');
 
-  function getStoredUser() {
-    try {
-      const raw = (localStorage.getItem('aether_user_data') || localStorage.getItem('ather_user_data'));
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function getStoredToken() {
-    return (localStorage.getItem('aether_auth_token') || localStorage.getItem('ather_auth_token') || '');
-  }
-
   function renderProfileDetails(user) {
     const rawName = (user && user.name) ? user.name : 'Niraj Nagaonkar';
     const cleanName = rawName.replace(/Ather/gi, 'Aether');
@@ -1855,8 +1842,8 @@ Your responsibilities:
   async function openProfileModal() {
     if (!userProfileModal) return;
 
-    let user = getStoredUser();
-    const token = getStoredToken();
+    let user = getAuthUser();
+    const token = getAuthToken();
 
     renderProfileDetails(user);
     userProfileModal.style.display = 'flex';

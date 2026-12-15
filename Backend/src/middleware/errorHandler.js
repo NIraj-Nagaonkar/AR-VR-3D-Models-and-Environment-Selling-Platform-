@@ -38,7 +38,7 @@ const errorHandler = (err, req, res, next) => {
     return res.status(413).json({
       success: false,
       code: "FILE_TOO_LARGE",
-      message: "File exceeds the 50 MB limit",
+      message: "File exceeds the maximum allowed upload size",
     });
   }
 

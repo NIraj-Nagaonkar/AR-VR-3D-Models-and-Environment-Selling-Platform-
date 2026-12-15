@@ -114,6 +114,7 @@ const requestRoutes = require("./Modules/Request/request.routes");
 const chatRoutes    = require("./Modules/Chat/chat.routes");
 const lumaRoutes    = require("./Modules/Luma/luma.routes");
 const agentRoutes   = require("./Modules/Agent/agent.routes");
+const mediaRoutes   = require("./Modules/Media/media.routes");
 
 app.use("/api/users",    authLimiter, userRoutes);
 app.use("/api/products", productRoutes);
@@ -121,6 +122,7 @@ app.use("/api/requests", requestRoutes);
 app.use("/api/chat",     chatRoutes);
 app.use("/api/luma",     lumaRoutes);
 app.use("/api/agent",    agentRoutes);
+app.use("/api/media",    mediaRoutes);
 
 // ── Static files ──────────────────────────────────────────────────────────────
 const frontendDir = path.join(__dirname, "..", "..", "Front-end");

@@ -57,16 +57,18 @@
                 <p>Enter your registered email address and we'll send you a reset link.</p>
             </div>
             <div id="forgotAlert" class="auth-alert" style="display:none;"></div>
-            <div class="modal-input-group">
-                <i class="fa-regular fa-envelope"></i>
-                <input type="email" id="forgotEmail" placeholder="Your email address">
-            </div>
-            <button id="forgotSubmitBtn" class="login-btn" style="margin-top:16px;">
-                Send Reset Link
-            </button>
-            <button id="forgotCancelBtn" class="secondary-btn" style="margin-top:10px; display:block; width:100%; text-align:center; padding:11px; cursor:pointer; background:transparent; border:1px solid rgba(255,255,255,0.4); border-radius:4px; color:#fff; font-size:13px; letter-spacing:1px;">
-                Cancel
-            </button>
+            <form id="forgotForm">
+                <div class="modal-input-group">
+                    <i class="fa-regular fa-envelope"></i>
+                    <input type="email" id="forgotEmail" placeholder="Your email address" required>
+                </div>
+                <button type="submit" id="forgotSubmitBtn" class="login-btn" style="margin-top:16px;">
+                    Send Reset Link
+                </button>
+                <button type="button" id="forgotCancelBtn" class="secondary-btn" style="margin-top:10px; display:block; width:100%; text-align:center; padding:11px; cursor:pointer; background:transparent; border:1px solid rgba(255,255,255,0.4); border-radius:4px; color:#fff; font-size:13px; letter-spacing:1px;">
+                    Cancel
+                </button>
+            </form>
         </div>
     </div>
 

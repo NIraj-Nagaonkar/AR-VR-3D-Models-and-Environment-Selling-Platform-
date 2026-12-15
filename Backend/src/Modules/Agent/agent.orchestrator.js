@@ -20,7 +20,6 @@ const path = require('path');
 const fs = require('fs');
 const AgentRun = require('./agentRun.model');
 const AgentStep = require('./agentStep.model');
-const Artifact = require('./artifact.model');
 const { validateToolCall, hashSpec } = require('./agent.policy');
 const { executeTool } = require('./agent.tools');
 const { cancelRunProcess } = require('./agent.runner');

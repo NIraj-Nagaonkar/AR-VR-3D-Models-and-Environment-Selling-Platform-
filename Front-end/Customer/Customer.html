@@ -24,6 +24,7 @@
             <nav class="nav-links" id="nav-links">
                 <a href="#work">Work</a>
                 <a href="#models-2d">2D Models</a>
+                <a href="#models-3d">3D Models</a>
                 <a href="#request-model">Request A Model</a>
                 <a href="#environment">Environment</a>
                 <a href="#about">About Us</a>
@@ -97,78 +98,69 @@
     <section class="hero">
         <h1>Building 3D AR/VR Models and Environments For The Future</h1>
         <p>Harnessing the power of AI, cloud, and sustainable technology to deliver real-world impact and drive global innovation 3D Models.</p>
-        <button class="btn hero-btn">Discover Our Solutions</button>
+        <button type="button" class="btn hero-btn" id="discoverSolutionsBtn">Discover Our Solutions</button>
     </section>
 
     <!-- Latest Work (Added id="work") -->
     <section class="section" id="work">
         <h2 class="section-title">Latest Work</h2>
-        <div class="grid-3">
-            
-            <!-- Card 1: Click-to-Play Video Card -->
-            <div class="card video-card">
-                <video muted playsinline poster="../../Assets/Model_1.png">
-                    <source src="../../Assets/Model_1.mp4" type="video/mp4">
-                   
-                </video>
+        <div class="grid-3" id="latest-work-grid">
+            <div class="card">
+                <img src="../../Assets/Model_1.PNG" alt="Engineering Graphics Design 3D Model">
                 <div class="card-content">
                     <h3>Reshape Your Future with AR/VR</h3>
-                    <p>Building immersive Engineering Graphics Design To Understand Complexcity of It</p>
-                    <span class="card-link">Play Video &rarr;</span>
+                    <p>Building immersive Engineering Graphics Design to visualize and understand complex 3D assemblies.</p>
+                    <a href="#request-model" class="card-link">Request Custom Model &rarr;</a>
                 </div>
             </div>
-
-            <!-- Card 2: Video -->
-            <div class="card">
-                <video autoplay loop muted playsinline poster="../../Assets/">
-                    <source src="../../Assets/video2.mp4" type="video/mp4">
-                </video>
-                <div class="card-content">
-                    <h3>Model_2</h3>
-                    <p>......</p>
-                    <a href="#" class="card-link">Read More &rarr;</a>
-                </div>
-            </div>
-            
-            <!-- Card 3: Standard Image -->
-            <div class="card">
-                <img src="../../Assets/Anime3.jpeg" alt="Model 3">
-                <div class="card-content">
-                    <h3>Model_3</h3>
-                    <p>......</p>
-                    <a href="#" class="card-link">Read More &rarr;</a>
-                </div>
-            </div>
-            
         </div>
     </section>
 
     <!-- Latest 2D Models (Added id="models-2d") -->
     <section class="section" id="models-2d">
         <h2 class="section-title">Latest 2D Models</h2>
-        <div class="grid-3">
+        <div class="grid-3" id="models-2d-grid">
             <div class="card">
-                <img src="../../Assets/Anime1.jpeg" alt="Project 1">
+                <img src="../../Assets/Anime1.jpeg" alt="Stylized Environment Concept">
                 <div class="card-content">
-                    <h3>Model 1</h3>
-                    <p>......</p>
-                    <a href="#" class="card-link">Read More &rarr;</a>
+                    <h3>Stylized Environment Concept</h3>
+                    <p>Atmospheric skybox and terrain concept art designed for immersive VR scenes.</p>
+                    <a href="#request-model" class="card-link">Request Similar &rarr;</a>
                 </div>
             </div>
             <div class="card">
-                <img src="../../Assets/Tree_model_2.png" alt="Insight 2">
+                <img src="../../Assets/Tree_model_2.png" alt="Low-Poly Stylized Tree Concept">
                 <div class="card-content">
-                    <h3>Model 2</h3>
-                    <p>......</p>
-                    <a href="#" class="card-link">Read More &rarr;</a>
+                    <h3>Stylized Vegetation Asset</h3>
+                    <p>Lightweight foliage and trunk reference prepared for real-time AR/VR environments.</p>
+                    <a href="#request-model" class="card-link">Request Similar &rarr;</a>
                 </div>
             </div>
             <div class="card">
-                <img src="../../Assets/Car_Model_3.png" alt="Insight 3">
+                <img src="../../Assets/Car_Model_3.png" alt="Vehicle 3D Concept Model">
                 <div class="card-content">
-                    <h3>Model 3</h3>
-                    <p>......</p>
-                    <a href="#" class="card-link">Read More &rarr;</a>
+                    <h3>Vehicle Prototype Showcase</h3>
+                    <p>Clean hard-surface vehicle study ready for WebXR, Unity, and interactive visualization.</p>
+                    <a href="#request-model" class="card-link">Request Similar &rarr;</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3D Models Section (Images & Videos from Catalog / Showcase) -->
+    <section class="section" id="models-3d">
+        <h2 class="section-title">3D Models</h2>
+        <div class="grid-3" id="models-3d-grid">
+            <div class="card">
+                <img src="../../Assets/Model_1.PNG" alt="AR/VR 3D Model Showcase">
+                <div class="card-content">
+                    <div class="model-meta-row">
+                        <span class="model-badge">3D Model</span>
+                        <span class="model-badge">AR / VR</span>
+                    </div>
+                    <h3>Engineering Assembly 3D</h3>
+                    <p>Published 3D model images and interactive video previews appear here as assets are uploaded.</p>
+                    <a href="#request-model" class="card-link">Request Custom Model &rarr;</a>
                 </div>
             </div>
         </div>
@@ -262,6 +254,7 @@
                 <ul>
                     <li><a href="#work">Work</a></li>
                     <li><a href="#models-2d">2D Models</a></li>
+                    <li><a href="#models-3d">3D Models</a></li>
                     <li><a href="#environment">Environments</a></li>
                     <li><a href="#request-model">Request a Model</a></li>
                 </ul>

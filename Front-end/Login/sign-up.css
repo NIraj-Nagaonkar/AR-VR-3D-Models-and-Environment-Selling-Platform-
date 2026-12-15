@@ -10,8 +10,8 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    /* Uses the same background image setup as your login page */
-    background-image: url('images/Anime1.jpeg'); 
+    background-color: #0b1120;
+    background-image: url('/Assets/Anime1.jpeg'); 
     background-size: cover; 
     background-position: center; 
     background-repeat: no-repeat; 

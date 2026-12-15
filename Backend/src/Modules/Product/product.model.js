@@ -4,10 +4,14 @@ const productSchema = new mongoose.Schema(
   {
     title: { type: String, required: [true, "Title is required"], trim: true },
     description: { type: String, default: "" },
-    category: { type: String, enum: ["AR", "VR", "3D Model", "Environment"], required: true },
+    category: { type: String, enum: ["Latest Work", "AR", "VR", "3D Model", "2D Model", "Environment"], required: true },
     price: { type: Number, required: [true, "Price is required"], min: 0 },
-    // previewUrl — public watermarked preview (safe to expose)
+    // previewUrl — public watermarked preview or /api/media/:id stream (safe to expose)
     previewUrl: { type: String, default: "" },
+    // mediaType & GridFS IDs for MongoDB-backed images and videos
+    mediaType: { type: String, enum: ["image", "video"], default: "image" },
+    mediaFileId: { type: String, default: "" },
+    thumbnailFileId: { type: String, default: "" },
     // assetKey — private object-storage key for the paid file (never sent publicly)
     assetKey: { type: String, default: "", select: false },
     thumbnailUrl: { type: String, default: "" },

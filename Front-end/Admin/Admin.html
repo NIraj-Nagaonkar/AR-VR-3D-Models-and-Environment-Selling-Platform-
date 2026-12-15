@@ -62,13 +62,17 @@
     <section id="assets" class="section-padding">
         <div class="container">
             <div class="section-header" style="max-width: 100%;">
-                <div>
-                    <h2>Company 3D AR/VR Models &amp; Environments</h2>
-                    <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive environment configurations.</p>
+                <div style="width: 100%;">
+                    <div>
+                        <h2>Company 3D AR/VR Models &amp; Environments</h2>
+                        <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive environment configurations.</p>
+                    </div>
                     
                     <!-- Portfolio Filter Tabs -->
                     <div class="asset-tags" style="margin-top: 1.5rem; gap: 0.75rem;">
                         <button class="btn btn-outline btn-sm tab-btn active" onclick="filterAssets('all', this)">All Models</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('3d', this)">3D Models</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('2d', this)">2D Models</button>
                         <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('ar', this)">AR Assets</button>
                         <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('vr', this)">VR Environments</button>
                         <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('twins', this)">Digital Twins</button>
@@ -136,6 +140,39 @@
                     </div>
                 </div>
 
+            </div>
+        </div>
+    </section>
+
+    <!-- Latest Work Showcase Section (Matches Customer Latest Work Banner) -->
+    <section id="latest-work-admin" class="section-padding" style="background: #F8FAFC; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
+        <div class="container">
+            <div class="section-header" style="max-width: 100%; margin-bottom: 1.75rem;">
+                <div style="width: 100%;" class="section-header-top">
+                    <div>
+                        <h2 class="lw-section-title">Latest Work</h2>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openUploadModelModal('Latest Work')">
+                        <i class="fa-solid fa-plus"></i> Add Latest Work
+                    </button>
+                </div>
+            </div>
+
+            <div id="latestWorkAdminGrid">
+                <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button" tabindex="0">
+                    <div class="lw-banner-media lw-add-placeholder">
+                        <div class="lw-add-circle">
+                            <i class="fa-solid fa-plus"></i>
+                        </div>
+                        <span class="lw-add-label">Add your latest work</span>
+                        <span class="lw-add-sub">Click to upload a featured image or video to server</span>
+                    </div>
+                    <div class="lw-banner-body">
+                        <h3>Reshape Your Future with AR/VR</h3>
+                        <p>Publish a featured image or video here to showcase it on the Customer Portal.</p>
+                        <span class="lw-banner-link">Add your latest work &rarr;</span>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -463,6 +500,67 @@
             <div class="modal-footer" id="detailModalFooter">
                 <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailsModal')">Close</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Upload & Publish Model to Server Modal -->
+    <div class="modal-overlay" id="uploadModelModal">
+        <div class="modal-content-box settings-modal-box">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-cloud-arrow-up"></i> Upload Model Media to Server</h3>
+                <button class="close-drawer-btn" onclick="closeModal('uploadModelModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="uploadModelForm" onsubmit="handlePublishModel(event)">
+                <div class="modal-body">
+                    <div class="admin-form-grid">
+                        <div class="modal-group">
+                            <label for="uploadModelTitle">Model Title</label>
+                            <input type="text" id="uploadModelTitle" placeholder="e.g. Sci-Fi Rover 3D Showcase" required>
+                        </div>
+                        <div class="modal-group">
+                            <label for="uploadModelCategory">Section / Category</label>
+                            <select id="uploadModelCategory" required>
+                                <option value="3D Model" selected>3D Model (Shows in 3D Models)</option>
+                                <option value="2D Model">2D Model (Shows in Latest 2D Models)</option>
+                                <option value="Latest Work">Latest Work (Shows in Latest Work)</option>
+                                <option value="AR">AR Asset (Shows in 3D Models)</option>
+                                <option value="VR">VR Environment (Shows in 3D Models)</option>
+                                <option value="Environment">Environment (Shows in 3D Models)</option>
+                            </select>
+                        </div>
+                        <div class="modal-group">
+                            <label for="uploadModelFormat">Formats / Tags (comma-separated)</label>
+                            <input type="text" id="uploadModelFormat" placeholder="e.g. GLB, MP4, WebXR">
+                        </div>
+                        <div class="modal-group">
+                            <label for="uploadModelPrice">Price (₹ / Display)</label>
+                            <input type="number" id="uploadModelPrice" value="0" min="0" required>
+                        </div>
+                    </div>
+
+                    <div class="modal-group" style="margin-top: 0.75rem;">
+                        <label for="uploadModelDescription">Description</label>
+                        <textarea id="uploadModelDescription" rows="3" placeholder="Brief description of the model, poly count, or interaction..." style="width:100%;padding:0.65rem;border:1px solid var(--border-light);border-radius:8px;font-family:inherit;"></textarea>
+                    </div>
+
+                    <div class="admin-form-grid" style="margin-top: 0.75rem;">
+                        <div class="modal-group">
+                            <label for="uploadMediaFile">Image or Video File (stored on server)</label>
+                            <input type="file" id="uploadMediaFile" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm,.mov,.m4v" required>
+                        </div>
+                        <div class="modal-group">
+                            <label for="uploadPosterFile">Optional Video Poster Image</label>
+                            <input type="file" id="uploadPosterFile" accept=".png,.jpg,.jpeg,.webp,.gif,.avif">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('uploadModelModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="uploadModelSubmitBtn">
+                        <i class="fa-solid fa-database"></i> Upload &amp; Publish
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 

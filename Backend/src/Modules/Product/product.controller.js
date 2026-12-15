@@ -1,4 +1,5 @@
 const Product = require("./product.model");
+const { deleteGridFsFile } = require("../Media/media.controller");
 
 // @route  GET /api/products   (public)
 const getProducts = async (req, res, next) => {
@@ -32,15 +33,40 @@ const getProductById = async (req, res, next) => {
 // @route  POST /api/products   (admin only)
 const createProduct = async (req, res, next) => {
   try {
-    const { title, description, category, price, previewUrl, assetKey, thumbnailUrl, tags, polyCount, format, status } = req.body;
+    const {
+      title,
+      description,
+      category,
+      price,
+      previewUrl,
+      assetKey,
+      thumbnailUrl,
+      mediaType,
+      mediaFileId,
+      thumbnailFileId,
+      tags,
+      polyCount,
+      format,
+      status,
+    } = req.body;
     if (!title || !category || price === undefined) {
       return res.status(400).json({ success: false, code: "VALIDATION_FAILED", message: "title, category and price are required" });
     }
     const product = await Product.create({
-      title, description, category, price, previewUrl, assetKey, thumbnailUrl,
+      title,
+      description,
+      category,
+      price,
+      previewUrl,
+      assetKey,
+      thumbnailUrl,
+      mediaType: mediaType === "video" ? "video" : "image",
+      mediaFileId: mediaFileId || "",
+      thumbnailFileId: thumbnailFileId || "",
       tags:   Array.isArray(tags)   ? tags   : [],
       format: Array.isArray(format) ? format : [],
-      polyCount, status: status || "draft",
+      polyCount,
+      status: status || "draft",
       createdBy: req.user._id,  // from token, never from body
     });
     res.status(201).json({ success: true, message: "Product created", product });
@@ -62,6 +88,8 @@ const deleteProduct = async (req, res, next) => {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Product not found" });
+    if (product.mediaFileId) await deleteGridFsFile(product.mediaFileId);
+    if (product.thumbnailFileId) await deleteGridFsFile(product.thumbnailFileId);
     res.json({ success: true, message: "Product deleted" });
   } catch (err) { next(err); }
 };

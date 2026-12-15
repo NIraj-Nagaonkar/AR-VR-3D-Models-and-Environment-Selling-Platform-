@@ -218,16 +218,102 @@ async function loadMyRequests() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  loadMyRequests();
+function safeMediaUrl(url, fallback = '../../Assets/Model_1.PNG') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (/^(https?:\/\/|\/|\.\.\/)/i.test(trimmed)) return trimmed;
+  return fallback;
+}
 
-  // Attach click listener for video cards
-  document.querySelectorAll('.video-card').forEach(card => {
-    card.addEventListener('click', () => {
+function isVideoMediaUrl(url) {
+  return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url || '');
+}
+
+function renderModelCardHtml(p) {
+  const title = escapeHtml(p.title || '3D Model');
+  const desc = escapeHtml((p.description || '').slice(0, 140) || 'Custom AR/VR asset ready for spatial integration.');
+  const category = escapeHtml(p.category || '3D Model');
+  const formats = Array.isArray(p.format) && p.format.length ? escapeHtml(p.format.join(', ')) : '';
+  const mediaUrl = safeMediaUrl(p.previewUrl || p.thumbnailUrl);
+  const posterUrl = safeMediaUrl(p.thumbnailUrl);
+  const isVideo = p.mediaType === 'video' || isVideoMediaUrl(mediaUrl);
+
+  const mediaHtml = isVideo
+    ? `<video muted loop playsinline controls preload="metadata" poster="${escapeHtml(posterUrl)}">
+         <source src="${escapeHtml(mediaUrl)}" type="video/mp4">
+       </video>`
+    : `<img src="${escapeHtml(mediaUrl)}" alt="${title}">`;
+
+  return `
+    <div class="card${isVideo ? ' video-card' : ''}">
+      ${mediaHtml}
+      <div class="card-content">
+        <div class="model-meta-row">
+          <span class="model-badge">${category}</span>
+          ${formats ? `<span class="model-badge">${formats}</span>` : ''}
+        </div>
+        <h3>${title}</h3>
+        <p>${desc}</p>
+        <a href="#request-model" class="card-link">Request Custom Version &rarr;</a>
+      </div>
+    </div>`;
+}
+
+function bindVideoCardHandlers(container) {
+  container.querySelectorAll('.video-card').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('a, video')) return;
       const video = card.querySelector('video');
       if (!video) return;
-      if (video.paused) { video.play(); video.controls = true; }
-      else { video.pause(); }
+      if (video.paused) video.play().catch(() => {});
+      else video.pause();
     });
   });
+}
+
+async function loadCatalogModels() {
+  const gridWork = document.getElementById('latest-work-grid');
+  const grid3d = document.getElementById('models-3d-grid');
+  const grid2d = document.getElementById('models-2d-grid');
+  if (!gridWork && !grid3d && !grid2d) return;
+
+  try {
+    const data = await api.get('/products?limit=50');
+    if (!data.success || !data.products?.length) return; // Keep default showcase cards when empty
+
+    const itemsWork = data.products.filter(p => p.category === 'Latest Work');
+    const items2d = data.products.filter(p => p.category === '2D Model');
+    const items3d = data.products.filter(p => p.category !== '2D Model' && p.category !== 'Latest Work');
+
+    if (gridWork && itemsWork.length > 0) {
+      gridWork.innerHTML = itemsWork.map(renderModelCardHtml).join('');
+      bindVideoCardHandlers(gridWork);
+    }
+
+    if (grid2d && items2d.length > 0) {
+      grid2d.innerHTML = items2d.map(renderModelCardHtml).join('');
+      bindVideoCardHandlers(grid2d);
+    }
+
+    if (grid3d && items3d.length > 0) {
+      grid3d.innerHTML = items3d.map(renderModelCardHtml).join('');
+      bindVideoCardHandlers(grid3d);
+    }
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return;
+    console.warn('Could not load catalog models:', err.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadMyRequests();
+  loadCatalogModels();
+
+  // Direct "Discover Our Solutions" CTA to Latest Work section
+  const discoverBtn = document.getElementById('discoverSolutionsBtn') || document.querySelector('.hero-btn');
+  if (discoverBtn) {
+    discoverBtn.addEventListener('click', () => {
+      document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
 });

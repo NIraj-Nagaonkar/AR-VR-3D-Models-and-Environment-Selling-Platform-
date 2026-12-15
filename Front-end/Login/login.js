@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Forgot password modal elements
   const forgotLink      = document.getElementById('forgotPasswordLink');
   const forgotModal     = document.getElementById('forgotModal');
+  const forgotForm      = document.getElementById('forgotForm');
   const forgotAlert     = document.getElementById('forgotAlert');
   const forgotEmailEl   = document.getElementById('forgotEmail');
   const forgotSubmitBtn = document.getElementById('forgotSubmitBtn');
@@ -113,9 +114,25 @@ document.addEventListener('DOMContentLoaded', () => {
     forgotModal.style.display = 'none';
   }
 
-  function showForgotAlert(message, type = 'error') {
+  function showForgotAlert(message, type = 'error', resetUrl = null) {
     forgotAlert.className = `auth-alert ${type}`;
-    forgotAlert.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i><span>${message}</span>`;
+    forgotAlert.innerHTML = '';
+    const icon = document.createElement('i');
+    icon.className = `fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}`;
+    const span = document.createElement('span');
+    span.textContent = message + ' ';
+    if (resetUrl) {
+      const link = document.createElement('a');
+      link.href = resetUrl;
+      link.textContent = 'Open Reset Link';
+      link.style.color = '#a3c7fc';
+      link.style.fontWeight = '600';
+      link.style.textDecoration = 'underline';
+      link.style.wordBreak = 'break-all';
+      span.appendChild(link);
+    }
+    forgotAlert.appendChild(icon);
+    forgotAlert.appendChild(span);
     forgotAlert.style.display = 'flex';
   }
 
@@ -126,54 +143,56 @@ document.addEventListener('DOMContentLoaded', () => {
     forgotCancelBtn.addEventListener('click', closeForgotModal);
   }
 
-  // Close on backdrop click
+  // Close on backdrop click or Escape key
   if (forgotModal) {
     forgotModal.addEventListener('click', (e) => { if (e.target === forgotModal) closeForgotModal(); });
   }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && forgotModal?.style.display === 'flex') closeForgotModal();
+  });
 
-  if (forgotSubmitBtn) {
-    forgotSubmitBtn.addEventListener('click', async () => {
-      forgotAlert.style.display = 'none';
-      const email = forgotEmailEl?.value?.trim();
-      if (!email) { showForgotAlert('Please enter your email address.'); return; }
+  async function handleForgotSubmit() {
+    forgotAlert.style.display = 'none';
+    const email = forgotEmailEl?.value?.trim();
+    if (!email) { showForgotAlert('Please enter your email address.'); return; }
 
-      forgotSubmitBtn.disabled    = true;
-      forgotSubmitBtn.textContent = 'Sending…';
+    forgotSubmitBtn.disabled    = true;
+    forgotSubmitBtn.textContent = 'Sending…';
 
-      try {
-        const res  = await fetch('/api/users/forgot-password', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({ email }),
-        });
-        const data = await res.json();
+    try {
+      const res  = await fetch('/api/users/forgot-password', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ email }),
+      });
+      const data = await res.json();
 
-        if (!data.success) {
-          showForgotAlert(data.message || 'Something went wrong. Please try again.');
-          forgotSubmitBtn.disabled    = false;
-          forgotSubmitBtn.textContent = 'Send Reset Link';
-          return;
-        }
-
-        // Dev mode: server returns resetUrl when explicitly in development
-        if (data.devResetUrl) {
-          const cleanUrl = String(data.devResetUrl).replace(/"/g, '&quot;');
-          showForgotAlert(
-            `If that email is registered, a reset link has been generated. (Dev mode: <a href="${cleanUrl}" style="color:#a3c7fc;word-break:break-all;">Open Reset Link</a>)`,
-            'success'
-          );
-        } else {
-          showForgotAlert('If that email is registered, a reset link has been sent.', 'success');
-        }
-
+      if (!data.success) {
+        showForgotAlert(data.message || 'Something went wrong. Please try again.');
         forgotSubmitBtn.disabled    = false;
         forgotSubmitBtn.textContent = 'Send Reset Link';
-      } catch (err) {
-        showForgotAlert('Unable to connect to server.');
-        forgotSubmitBtn.disabled    = false;
-        forgotSubmitBtn.textContent = 'Send Reset Link';
+        return;
       }
-    });
+
+      if (data.devResetUrl) {
+        showForgotAlert('Reset link generated:', 'success', String(data.devResetUrl));
+      } else {
+        showForgotAlert(data.message || 'If that email is registered, a reset link has been sent.', 'success');
+      }
+
+      forgotSubmitBtn.disabled    = false;
+      forgotSubmitBtn.textContent = 'Send Reset Link';
+    } catch (err) {
+      showForgotAlert('Unable to connect to server.');
+      forgotSubmitBtn.disabled    = false;
+      forgotSubmitBtn.textContent = 'Send Reset Link';
+    }
+  }
+
+  if (forgotForm) {
+    forgotForm.addEventListener('submit', (e) => { e.preventDefault(); handleForgotSubmit(); });
+  } else if (forgotSubmitBtn) {
+    forgotSubmitBtn.addEventListener('click', handleForgotSubmit);
   }
 });
 
