@@ -88,20 +88,22 @@ app.use(cors({
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
-// ── Global rate limiter ───────────────────────────────────────────────────────
+// ── API rate limiter (never block static HTML/CSS/JS/media streams) ───────────
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200,
+  max: 1000,
+  skip: (req) => req.path.startsWith("/media/"),
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, code: "RATE_LIMIT", message: "Too many requests, please try again later." },
 });
-app.use(globalLimiter);
+app.use("/api", globalLimiter);
 
-// Stricter limiter for auth endpoints
+// Stricter limiter for auth endpoints (skip GET /me checks)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 50,
+  skip: (req) => req.method === "GET",
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, code: "RATE_LIMIT", message: "Too many login attempts. Please wait 15 minutes." },
@@ -115,6 +117,7 @@ const chatRoutes    = require("./Modules/Chat/chat.routes");
 const lumaRoutes    = require("./Modules/Luma/luma.routes");
 const agentRoutes   = require("./Modules/Agent/agent.routes");
 const mediaRoutes   = require("./Modules/Media/media.routes");
+const orderRoutes   = require("./Modules/Order/order.routes");
 
 app.use("/api/users",    authLimiter, userRoutes);
 app.use("/api/products", productRoutes);
@@ -123,6 +126,7 @@ app.use("/api/chat",     chatRoutes);
 app.use("/api/luma",     lumaRoutes);
 app.use("/api/agent",    agentRoutes);
 app.use("/api/media",    mediaRoutes);
+app.use("/api/orders",   orderRoutes);
 
 // ── Static files ──────────────────────────────────────────────────────────────
 const frontendDir = path.join(__dirname, "..", "..", "Front-end");
@@ -142,6 +146,7 @@ app.get("/signup",    (req, res) => res.redirect("/Login/sign-up.html"));
 app.get("/admin",     (req, res) => res.redirect("/Admin/Admin.html"));
 app.get("/workspace", (req, res) => res.redirect("/Admin/Workspace.html"));
 app.get("/customer",  (req, res) => res.redirect("/Customer/Customer.html"));
+app.get("/orders",    (req, res) => res.redirect("/Customer/Orders.html"));
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get("/api/health", (req, res) => {

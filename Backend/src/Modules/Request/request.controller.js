@@ -1,4 +1,5 @@
 const Request = require("./request.model");
+const { generateCode, ensureOrderForRequest } = require("../Order/order.controller");
 
 const VALID_STATUSES = ["Pending", "Accepted", "InProgress", "Completed", "Delivered", "Rejected"];
 
@@ -14,6 +15,7 @@ const createRequest = async (req, res, next) => {
 
     const request = await Request.create({
       user: req.user._id,
+      requestCode: generateCode("REQ"),
       fullName: fullName.trim(),
       workEmail: workEmail.trim().toLowerCase(),
       targetPlatform,
@@ -78,6 +80,15 @@ const updateRequestStatus = async (req, res, next) => {
     const request = await Request.findByIdAndUpdate(req.params.id, update, { returnDocument: "after", runValidators: true }).populate("user", "name email");
     if (!request) {
       return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Request not found" });
+    }
+
+    // Automatically issue/sync an Order ID and Order History entry once a request is accepted/active
+    if (["Accepted", "InProgress", "Completed", "Delivered"].includes(status) || request.orderId) {
+      const linkedOrder = await ensureOrderForRequest(request);
+      if (linkedOrder && request.orderId !== linkedOrder.orderId) {
+        request.orderId = linkedOrder.orderId;
+        await request.save();
+      }
     }
 
     res.json({ success: true, message: "Status updated", request });

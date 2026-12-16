@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether3D — Order &amp; Request History</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../shared/tokens.css">
+    <link rel="stylesheet" href="Customer.css">
+    <link rel="stylesheet" href="Orders.css">
+    <script type="module" src="Orders.js"></script>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header>
+        <div class="nav-container">
+            <a href="/Customer/Customer.html" class="logo" style="text-decoration:none;">Aether3D</a>
+
+            <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Navigation"><i class="fa-solid fa-bars"></i></button>
+
+            <nav class="nav-links" id="nav-links">
+                <a href="/Customer/Customer.html#work">Work</a>
+                <a href="/Customer/Customer.html#models-2d">2D Models</a>
+                <a href="/Customer/Customer.html#models-3d">3D Models</a>
+                <a href="/Customer/Customer.html#request-model">Request A Model</a>
+                <a href="/orders" class="active-nav-link">Orders</a>
+                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
+            </nav>
+
+            <div class="nav-actions">
+                <div class="user-account-menu" id="userAccountMenu">
+                    <button type="button" class="account-menu-btn" id="accountMenuBtn" aria-haspopup="true" aria-expanded="false" title="Account & Profile">
+                        <div class="user-avatar-badge" id="nav-user-initial">C</div>
+                        <span class="nav-user-name" id="nav-user-name">Account</span>
+                        <i class="fa-solid fa-chevron-down account-caret"></i>
+                    </button>
+
+                    <div class="account-dropdown-card" id="accountDropdownCard">
+                        <div class="account-card-header">
+                            <div class="card-avatar-lg" id="cardUserInitial">C</div>
+                            <div class="card-user-info">
+                                <h4 id="cardUserName">Customer</h4>
+                                <span class="card-user-email" id="cardUserEmail">customer@ather3d.com</span>
+                                <span class="card-user-role-badge" id="cardUserRole"><i class="fa-solid fa-circle-check"></i> Customer Account</span>
+                            </div>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-menu-links">
+                            <a href="/orders" class="dropdown-item">
+                                <i class="fa-solid fa-receipt"></i>
+                                <div class="item-text">
+                                    <strong>Orders &amp; Requests</strong>
+                                    <span>Order IDs &amp; request history</span>
+                                </div>
+                            </a>
+                            <a href="/Customer/Customer.html#request-model" class="dropdown-item">
+                                <i class="fa-solid fa-plus-circle"></i>
+                                <div class="item-text">
+                                    <strong>Request A Model</strong>
+                                    <span>Send blueprints or CAD files</span>
+                                </div>
+                            </a>
+                            <a href="/Admin/Admin.html" class="dropdown-item admin-only-item" id="accountMenuAdminLink" style="display: none;">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <div class="item-text">
+                                    <strong>Admin Panel</strong>
+                                    <span>Switch to Administrator</span>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-footer">
+                            <button type="button" class="btn-dropdown-logout" data-action="logout">
+                                <i class="fa-solid fa-right-from-bracket"></i>
+                                <span>Sign Out</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/Customer/Customer.html#request-model" class="btn btn-request-cta" style="text-decoration:none;">Request 3D</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Page Header Banner -->
+    <section class="orders-hero">
+        <div class="orders-container orders-hero-inner">
+            <div>
+                <span class="orders-kicker"><i class="fa-solid fa-receipt"></i> Customer History</span>
+                <h1>Order &amp; Request History</h1>
+                <p>Track all catalog model orders, custom AR/VR requests, unique Order IDs, and live fulfillment updates.</p>
+            </div>
+            <div class="orders-hero-actions">
+                <button type="button" class="btn-orders-outline" id="refreshHistoryBtn">
+                    <i class="fa-solid fa-rotate-right"></i> Refresh
+                </button>
+                <a href="/Customer/Customer.html#models-3d" class="btn-orders-outline">
+                    <i class="fa-solid fa-cubes"></i> Browse 3D Models
+                </a>
+                <a href="/Customer/Customer.html#request-model" class="btn btn-orders-primary">
+                    <i class="fa-solid fa-plus"></i> New Request
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main class="orders-main">
+        <div class="orders-container">
+
+            <!-- Summary KPIs -->
+            <div class="orders-stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Total Orders</span>
+                    <strong class="stat-value" id="statTotalOrders">0</strong>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Custom Requests</span>
+                    <strong class="stat-value" id="statTotalRequests">0</strong>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Active / Accepted</span>
+                    <strong class="stat-value" id="statActiveCount">0</strong>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Completed / Delivered</span>
+                    <strong class="stat-value" id="statCompletedCount">0</strong>
+                </div>
+            </div>
+
+            <!-- Tabs, Search & Status Filter -->
+            <div class="orders-toolbar">
+                <div class="orders-tabs" role="tablist">
+                    <button type="button" class="orders-tab active" data-view="all">All History</button>
+                    <button type="button" class="orders-tab" data-view="orders">Order History</button>
+                    <button type="button" class="orders-tab" data-view="requests">Request History</button>
+                </div>
+
+                <div class="orders-filters">
+                    <div class="orders-search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="historySearchInput" placeholder="Search Order ID (ORD-...), Request ID, title, or platform...">
+                    </div>
+                    <select id="historyStatusFilter" class="orders-select" aria-label="Filter by status">
+                        <option value="all">All Statuses</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Placed">Placed</option>
+                        <option value="Accepted">Accepted</option>
+                        <option value="Processing">Processing</option>
+                        <option value="InProgress">InProgress</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Rejected">Rejected</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Order History Section -->
+            <section class="history-block" id="order-history-section">
+                <div class="history-block-header">
+                    <h2><i class="fa-solid fa-box-archive"></i> Order History</h2>
+                    <span class="history-count-pill" id="orderCountBadge">0 Orders</span>
+                </div>
+                <div id="order-history-list"></div>
+            </section>
+
+            <!-- Request History Section -->
+            <section class="history-block" id="request-history-section">
+                <div class="history-block-header">
+                    <h2><i class="fa-solid fa-layer-group"></i> Request History</h2>
+                    <span class="history-count-pill" id="requestCountBadge">0 Requests</span>
+                </div>
+                <div id="request-history-list"></div>
+            </section>
+
+        </div>
+    </main>
+
+    <div id="toast-container" aria-live="polite"></div>
+
+    <footer>
+        <div class="footer-bottom" style="max-width:1200px;margin:0 auto;">
+            <p>&copy; 2026 Aether3D. All rights reserved.</p>
+            <p><a href="/Customer/Customer.html" style="color:#94a3b8;text-decoration:none;">Back to Customer Portal</a></p>
+        </div>
+    </footer>
+
+</body>
+</html>

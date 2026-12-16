@@ -1,0 +1,83 @@
+const mongoose = require("mongoose");
+
+const orderSchema = new mongoose.Schema(
+  {
+    orderId: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+      trim: true,
+    },
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    orderType: {
+      type: String,
+      enum: ["catalog", "custom_request"],
+      default: "catalog",
+    },
+    product: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Product",
+    },
+    request: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Request",
+    },
+    title: {
+      type: String,
+      required: [true, "Order title is required"],
+      trim: true,
+    },
+    category: {
+      type: String,
+      default: "3D Model",
+    },
+    targetPlatform: {
+      type: String,
+      default: "",
+    },
+    previewUrl: {
+      type: String,
+      default: "",
+    },
+    mediaType: {
+      type: String,
+      enum: ["image", "video"],
+      default: "image",
+    },
+    amount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    status: {
+      type: String,
+      enum: ["Placed", "Processing", "Completed", "Delivered", "Cancelled"],
+      default: "Placed",
+    },
+    notes: {
+      type: String,
+      default: "",
+    },
+    delivery: {
+      fileId: { type: String, default: "" },
+      fileName: { type: String, default: "" },
+      fileSize: { type: Number, default: 0 },
+      mimeType: { type: String, default: "" },
+      externalUrl: { type: String, default: "" },
+      note: { type: String, default: "" },
+      deliveredAt: { type: Date },
+      deliveredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    },
+  },
+  { timestamps: true }
+);
+
+orderSchema.index({ user: 1, createdAt: -1 });
+
+module.exports = mongoose.model("Order", orderSchema);

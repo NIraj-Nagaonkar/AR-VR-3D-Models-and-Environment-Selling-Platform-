@@ -92,6 +92,29 @@ function filterAssets(category, clickedBtn) {
     });
 }
 
+// --- Smooth Section Navigation from Top Admin Navbar ---
+function jumpToAdminSection(sectionId, opts = {}, clickedLink = null) {
+    closeMenuDropdown();
+
+    if (clickedLink) {
+        document.querySelectorAll('.admin-nav-link').forEach(el => el.classList.remove('active'));
+        clickedLink.classList.add('active');
+    }
+
+    if (opts.assetCategory) {
+        filterAssets(opts.assetCategory);
+    }
+    if (opts.opsTab) {
+        switchAdminOpsTab(opts.opsTab);
+    }
+
+    const target = document.getElementById(sectionId);
+    if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    return false;
+}
+
 // --- Hamburger Menu Toggle & Dropdown Sheet ---
 function toggleMenuDropdown() {
     const dropdown = document.getElementById('menuDropdown');
@@ -389,11 +412,14 @@ async function handleQueueAction(buttonElement, decision) {
     if (decision === 'accept') {
         statusCell.className = 'status-badge accepted';
         statusCell.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Accepted</span>';
-        actionsCell.innerHTML = '<span class="action-status-approved"><i class="fa-solid fa-check"></i> Approved</span>';
+        actionsCell.innerHTML = `<span class="action-status-approved"><i class="fa-solid fa-check"></i> Approved</span> <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')">Deliver Model</button>`;
+        loadRequestsFromServer();
+        loadAdminOrders();
     } else if (decision === 'reject') {
         statusCell.className = 'status-badge rejected';
         statusCell.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> <span>Rejected</span>';
         actionsCell.innerHTML = '<span class="action-status-declined"><i class="fa-solid fa-xmark"></i> Declined</span>';
+        loadRequestsFromServer();
     }
 }
 
@@ -425,8 +451,8 @@ function escapeHtml(text) {
         .replace(/'/g, '&#039;');
 }
 
-// Utility function to dynamically inject a request row into the queue table
-function addSampleRequestToQueue(requestId, clientName, customDescription, category, date, status = 'Pending', mongoId = null, email = '', fileName = '', filePath = '') {
+// Utility function to dynamically inject a request row into the 6-column compact queue table
+function addSampleRequestToQueue(requestId, clientName, customDescription, category, date, status = 'Pending', mongoId = null, email = '', fileName = '', filePath = '', secondaryReqCode = '') {
     const tbody = document.getElementById('queueTableBody');
     const emptyRow = document.getElementById('emptyQueueRow');
     if (emptyRow) emptyRow.remove();
@@ -434,25 +460,32 @@ function addSampleRequestToQueue(requestId, clientName, customDescription, categ
     const newRow = document.createElement('tr');
     if (mongoId) newRow.setAttribute('data-mongo-id', mongoId);
 
-    const statusClass = status.toLowerCase(); // 'pending' | 'accepted' | 'rejected'
+    const statusClass = status.toLowerCase();
     let actionsHtml = `
         <div class="queue-actions">
-            <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Description & Details"><i class="fa-solid fa-eye"></i> Details</button>
+            <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
             <button class="btn btn-accept btn-sm" onclick="handleQueueAction(this, 'accept')"><i class="fa-solid fa-check"></i> Accept</button>
             <button class="btn btn-reject btn-sm" onclick="handleQueueAction(this, 'reject')"><i class="fa-solid fa-xmark"></i> Reject</button>
         </div>
     `;
-    if (status === 'Accepted') {
+    if (status === 'Delivered') {
         actionsHtml = `
             <div class="queue-actions">
-                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Description & Details"><i class="fa-solid fa-eye"></i> Details</button>
-                <span class="action-status-approved"><i class="fa-solid fa-check"></i> Approved</span>
+                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
+                <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')" title="Update delivered 3D model">Update</button>
+            </div>
+        `;
+    } else if (['Accepted', 'InProgress', 'Completed'].includes(status)) {
+        actionsHtml = `
+            <div class="queue-actions">
+                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
+                <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')" title="Deliver 3D model to customer">Deliver Model</button>
             </div>
         `;
     } else if (status === 'Rejected') {
         actionsHtml = `
             <div class="queue-actions">
-                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Description & Details"><i class="fa-solid fa-eye"></i> Details</button>
+                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
                 <span class="action-status-declined"><i class="fa-solid fa-xmark"></i> Declined</span>
             </div>
         `;
@@ -460,31 +493,34 @@ function addSampleRequestToQueue(requestId, clientName, customDescription, categ
 
     let statusIcon = '<i class="fa-solid fa-clock"></i>';
     if (statusClass === 'accepted') statusIcon = '<i class="fa-solid fa-circle-check"></i>';
+    if (statusClass === 'delivered' || statusClass === 'completed') statusIcon = '<i class="fa-solid fa-box-open"></i>';
     if (statusClass === 'rejected') statusIcon = '<i class="fa-solid fa-circle-xmark"></i>';
 
-    // File Column HTML
-    let fileHtml = '<span class="no-file-badge"><i class="fa-solid fa-minus"></i> No File</span>';
+    let fileBadgeHtml = '';
     if (fileName && filePath) {
         const fileUrl = getClientFileUrl(filePath);
         const iconClass = getFileIconClass(fileName);
-        const shortName = fileName.length > 20 ? fileName.slice(0, 18) + '...' : fileName;
-        fileHtml = `
-            <a href="${fileUrl}" target="_blank" class="client-file-btn" download="${escapeHtml(fileName)}" title="View / Download ${escapeHtml(fileName)}">
+        const shortName = fileName.length > 18 ? fileName.slice(0, 15) + '...' : fileName;
+        fileBadgeHtml = `
+            <a href="${fileUrl}" target="_blank" class="client-file-btn" download="${escapeHtml(fileName)}" title="Download ${escapeHtml(fileName)}">
                 <i class="fa-solid ${iconClass}"></i>
                 <span class="file-name-text">${escapeHtml(shortName)}</span>
             </a>
         `;
     }
 
-    // Truncated Description for Table Cell
-    const truncatedDesc = customDescription && customDescription.length > 55
-        ? customDescription.slice(0, 52) + '...'
+    const truncatedDesc = customDescription && customDescription.length > 85
+        ? customDescription.slice(0, 82) + '...'
         : (customDescription || 'No description provided');
 
+    const subCodeHtml = secondaryReqCode && secondaryReqCode !== requestId
+        ? `<span class="order-sub-code">${escapeHtml(secondaryReqCode)}</span>`
+        : '';
+
     newRow.innerHTML = `
-        <td><span class="request-id-badge">#${requestId}</span></td>
+        <td><span class="request-id-badge">${escapeHtml(requestId)}</span>${subCodeHtml}</td>
         <td>
-            <div class="client-name-cell" title="${email || clientName}">
+            <div class="client-name-cell" title="${escapeHtml(email || clientName)}">
                 <div class="client-avatar"><i class="fa-solid fa-user"></i></div>
                 <div class="client-info">
                     <span class="client-name">${escapeHtml(clientName)}</span>
@@ -492,15 +528,17 @@ function addSampleRequestToQueue(requestId, clientName, customDescription, categ
                 </div>
             </div>
         </td>
-        <td class="custom-desc-cell">
-            <div class="custom-desc-preview" onclick="openRequestDetails('${mongoId}')" title="Click to view full description: ${escapeHtml(customDescription)}">
+        <td class="req-summary-cell">
+            <div class="custom-desc-preview" onclick="openRequestDetails('${mongoId}')" title="${escapeHtml(customDescription)}">
                 <span>${escapeHtml(truncatedDesc)}</span>
             </div>
+            <div class="req-summary-meta">
+                <span class="category-badge">${escapeHtml(category)}</span>
+                ${fileBadgeHtml}
+            </div>
         </td>
-        <td><span class="category-badge">${escapeHtml(category)}</span></td>
-        <td class="client-file-cell">${fileHtml}</td>
-        <td class="date-cell">${date}</td>
-        <td class="status-cell"><span class="status-badge ${statusClass}">${statusIcon} <span>${status}</span></span></td>
+        <td class="date-cell">${escapeHtml(date)}</td>
+        <td class="status-cell"><span class="status-badge ${statusClass}">${statusIcon} <span>${escapeHtml(status)}</span></span></td>
         <td class="actions-cell">${actionsHtml}</td>
     `;
     tbody.appendChild(newRow);
@@ -515,7 +553,7 @@ function openRequestDetails(mongoId) {
     const req = window.allProjectRequests.find(r => r._id === mongoId);
     if (!req) return;
 
-    const shortId = req._id ? req._id.slice(-6).toUpperCase() : 'REQ';
+    const shortId = req.orderId || req.requestCode || (req._id ? req._id.slice(-6).toUpperCase() : 'REQ');
     const category = PLATFORM_LABELS[req.targetPlatform] || req.targetPlatform || 'General';
     const date = req.createdAt ? new Date(req.createdAt).toLocaleString() : 'Recent';
     const status = req.status || 'Pending';
@@ -542,32 +580,47 @@ function openRequestDetails(mongoId) {
         descBox.innerText = req.specifications || 'No custom description provided by client.';
     }
 
-    // Populate Client Sent File
+    // Populate Client Sent File & Delivered Model
     const fileContainer = document.getElementById('detailFileContainer');
     if (fileContainer) {
+        let html = '';
         if (req.fileName && req.fileKey) {
             const fileUrl = getClientFileUrl(req.fileKey);
             const iconClass = getFileIconClass(req.fileName);
-            fileContainer.innerHTML = `
+            html += `
                 <div class="file-preview-card">
                     <div class="file-icon-box"><i class="fa-solid ${iconClass}"></i></div>
                     <div class="file-info-box">
                         <span class="file-title" title="${escapeHtml(req.fileName)}">${escapeHtml(req.fileName)}</span>
-                        <span class="file-subtitle">Uploaded Reference / Blueprint File</span>
+                        <span class="file-subtitle">Client Reference / Blueprint File</span>
                     </div>
                     <a href="${fileUrl}" target="_blank" class="btn btn-primary btn-sm btn-download-file" download="${escapeHtml(req.fileName)}">
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Open / Download File
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Open / Download
                     </a>
                 </div>
             `;
         } else {
-            fileContainer.innerHTML = `
+            html += `
                 <div class="no-file-alert">
                     <i class="fa-solid fa-circle-info"></i>
                     <span>No reference file attached by client for this project request.</span>
                 </div>
             `;
         }
+
+        if (req.delivery && (req.delivery.fileName || req.delivery.externalUrl)) {
+            html += `
+                <div class="file-preview-card" style="margin-top:0.75rem;border-color:#7dd3fc;background:#f0f9ff;">
+                    <div class="file-icon-box"><i class="fa-solid fa-cube"></i></div>
+                    <div class="file-info-box">
+                        <span class="file-title">${escapeHtml(req.delivery.fileName || 'External Model Link')}</span>
+                        <span class="file-subtitle">Delivered to customer (${escapeHtml(req.orderId || req.requestCode || '')})${req.delivery.note ? ' — ' + escapeHtml(req.delivery.note) : ''}</span>
+                    </div>
+                    ${req.delivery.fileId ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAdminDelivery('${escapeHtml(req.orderId || req._id)}', '${escapeHtml(req.delivery.fileName || 'model')}')"><i class="fa-solid fa-download"></i> Download</button>` : ''}
+                </div>
+            `;
+        }
+        fileContainer.innerHTML = html;
     }
 
     // Modal Footer Actions
@@ -578,6 +631,12 @@ function openRequestDetails(mongoId) {
                 <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailsModal')">Close</button>
                 <button type="button" class="btn btn-reject btn-sm" onclick="handleModalDecision('${mongoId}', 'reject')"><i class="fa-solid fa-xmark"></i> Reject Request</button>
                 <button type="button" class="btn btn-accept btn-sm" onclick="handleModalDecision('${mongoId}', 'accept')"><i class="fa-solid fa-check"></i> Accept Request</button>
+                <button type="button" class="btn-deliver btn-sm" onclick="closeModal('requestDetailsModal'); openDeliverModelByRequest('${mongoId}')">Deliver Model</button>
+            `;
+        } else if (status !== 'Rejected') {
+            modalFooter.innerHTML = `
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailsModal')">Close</button>
+                <button type="button" class="btn-deliver btn-sm" onclick="closeModal('requestDetailsModal'); openDeliverModelByRequest('${mongoId}')">${status === 'Delivered' ? 'Update Delivered Model' : 'Deliver Model to Customer'}</button>
             `;
         } else {
             modalFooter.innerHTML = `
@@ -617,19 +676,207 @@ const PLATFORM_LABELS = {
     'other': 'Multiple / Unsure',
 };
 
+const opsState = {
+    activeTab: 'requests',
+    reqStatus: 'all',
+    orderStatus: 'all',
+    query: '',
+    showAllRequests: false,
+    showAllOrders: false,
+    pageSize: 6,
+};
+
+function updateOpsKpis() {
+    const reqs = window.allProjectRequests || [];
+    const orders = window.allAdminOrders || [];
+
+    const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(v);
+    };
+
+    setVal('kpiTotalRequests', reqs.length);
+    setVal('kpiPendingRequests', reqs.filter(r => r.status === 'Pending').length);
+    setVal('kpiAwaitingDelivery', orders.filter(o => ['Placed', 'Processing', 'Completed'].includes(o.status)).length);
+    setVal('kpiDeliveredModels', orders.filter(o => o.status === 'Delivered').length);
+
+    setVal('queueCounter', reqs.length);
+    setVal('adminOrdersCounter', orders.length);
+}
+
+function switchAdminOpsTab(tab) {
+    opsState.activeTab = tab === 'orders' ? 'orders' : 'requests';
+    document.getElementById('opsTabRequests')?.classList.toggle('active', opsState.activeTab === 'requests');
+    document.getElementById('opsTabOrders')?.classList.toggle('active', opsState.activeTab === 'orders');
+
+    const reqPanel = document.getElementById('opsPanelRequests');
+    const ordPanel = document.getElementById('opsPanelOrders');
+    if (reqPanel) {
+        reqPanel.style.display = opsState.activeTab === 'requests' ? 'block' : 'none';
+        reqPanel.classList.toggle('active', opsState.activeTab === 'requests');
+    }
+    if (ordPanel) {
+        ordPanel.style.display = opsState.activeTab === 'orders' ? 'block' : 'none';
+        ordPanel.classList.toggle('active', opsState.activeTab === 'orders');
+    }
+
+    renderOpsHub();
+}
+
+function quickFilterOps(tab, status) {
+    if (tab === 'orders') {
+        opsState.orderStatus = status || 'all';
+    } else {
+        opsState.reqStatus = status || 'all';
+    }
+    switchAdminOpsTab(tab);
+}
+
+function onOpsSearchInput(val) {
+    opsState.query = (val || '').trim().toLowerCase();
+    renderOpsHub();
+}
+
+function setOpsStatusFilter(status) {
+    if (opsState.activeTab === 'orders') {
+        opsState.orderStatus = status;
+    } else {
+        opsState.reqStatus = status;
+    }
+    renderOpsHub();
+}
+
+function toggleOpsShowAll(tab) {
+    if (tab === 'orders') opsState.showAllOrders = !opsState.showAllOrders;
+    else opsState.showAllRequests = !opsState.showAllRequests;
+    renderOpsHub();
+}
+
+function renderOpsStatusChips() {
+    const container = document.getElementById('opsStatusChips');
+    if (!container) return;
+
+    const reqs = window.allProjectRequests || [];
+    const orders = window.allAdminOrders || [];
+
+    if (opsState.activeTab === 'requests') {
+        const statuses = [
+            { key: 'all', label: 'All', count: reqs.length },
+            { key: 'Pending', label: 'Pending', count: reqs.filter(r => r.status === 'Pending').length },
+            { key: 'Accepted', label: 'Accepted', count: reqs.filter(r => r.status === 'Accepted').length },
+            { key: 'Delivered', label: 'Delivered', count: reqs.filter(r => r.status === 'Delivered').length },
+            { key: 'Rejected', label: 'Rejected', count: reqs.filter(r => r.status === 'Rejected').length },
+        ];
+        container.innerHTML = statuses.map(s => `
+            <button type="button" class="ops-chip ${opsState.reqStatus === s.key ? 'active' : ''}" onclick="setOpsStatusFilter('${s.key}')">
+                ${escapeHtml(s.label)} <span>(${s.count})</span>
+            </button>
+        `).join('');
+    } else {
+        const statuses = [
+            { key: 'all', label: 'All', count: orders.length },
+            { key: 'active', label: 'Awaiting Delivery', count: orders.filter(o => ['Placed', 'Processing', 'Completed'].includes(o.status)).length },
+            { key: 'Delivered', label: 'Delivered', count: orders.filter(o => o.status === 'Delivered').length },
+            { key: 'Cancelled', label: 'Cancelled', count: orders.filter(o => o.status === 'Cancelled').length },
+        ];
+        container.innerHTML = statuses.map(s => `
+            <button type="button" class="ops-chip ${opsState.orderStatus === s.key ? 'active' : ''}" onclick="setOpsStatusFilter('${s.key}')">
+                ${escapeHtml(s.label)} <span>(${s.count})</span>
+            </button>
+        `).join('');
+    }
+}
+
+function renderOpsHub() {
+    updateOpsKpis();
+    renderOpsStatusChips();
+    if (opsState.activeTab === 'requests') {
+        renderFilteredRequests();
+    } else {
+        renderFilteredOrders();
+    }
+}
+
+function refreshOpsHub() {
+    loadRequestsFromServer();
+    loadAdminOrders();
+}
+
+function renderFilteredRequests() {
+    const tbody = document.getElementById('queueTableBody');
+    const pagBar = document.getElementById('requestsPaginationBar');
+    const metaEl = document.getElementById('opsShowingMeta');
+    if (!tbody) return;
+
+    const allReqs = window.allProjectRequests || [];
+    const filtered = allReqs.filter(r => {
+        if (opsState.reqStatus !== 'all' && r.status !== opsState.reqStatus) return false;
+        if (!opsState.query) return true;
+        const hay = `${r.orderId || ''} ${r.requestCode || ''} ${r.fullName || ''} ${r.workEmail || ''} ${r.targetPlatform || ''} ${r.specifications || ''}`.toLowerCase();
+        return hay.includes(opsState.query);
+    });
+
+    const visible = opsState.showAllRequests ? filtered : filtered.slice(0, opsState.pageSize);
+    if (metaEl) metaEl.textContent = `Showing ${visible.length} of ${filtered.length} request${filtered.length === 1 ? '' : 's'}`;
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `
+            <tr id="emptyQueueRow">
+                <td colspan="6" class="empty-queue-row">
+                    <div class="empty-queue-content">
+                        <i class="fa-regular fa-folder-open"></i>
+                        <span>No requests match the current filter.</span>
+                    </div>
+                </td>
+            </tr>`;
+        if (pagBar) pagBar.innerHTML = '';
+        return;
+    }
+
+    tbody.innerHTML = '';
+    visible.forEach(req => {
+        const shortId = req.orderId || req.requestCode || (req._id ? req._id.slice(-6).toUpperCase() : 'REQ');
+        const category = PLATFORM_LABELS[req.targetPlatform] || req.targetPlatform || 'General';
+        const date = req.createdAt ? new Date(req.createdAt).toLocaleDateString() : 'Recent';
+
+        addSampleRequestToQueue(
+            shortId,
+            req.fullName || 'Client',
+            req.specifications || '',
+            category,
+            date,
+            req.status || 'Pending',
+            req._id,
+            req.workEmail || '',
+            req.fileName || '',
+            req.fileKey || '',
+            req.orderId && req.requestCode ? req.requestCode : ''
+        );
+    });
+
+    if (pagBar) {
+        if (filtered.length > opsState.pageSize) {
+            pagBar.innerHTML = `
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleOpsShowAll('requests')">
+                    ${opsState.showAllRequests ? `Show Compact (${opsState.pageSize})` : `Show All Requests (${filtered.length})`}
+                </button>`;
+        } else {
+            pagBar.innerHTML = '';
+        }
+    }
+}
+
 async function loadRequestsFromServer() {
     const tbody = document.getElementById('queueTableBody');
-    const counter = document.getElementById('queueCounter');
-
-    // Show loading state
-    if (counter) counter.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Loading requests...';
-    if (tbody) tbody.innerHTML = `
-        <tr><td colspan="8" class="empty-queue-row">
-            <div class="empty-queue-content">
-                <i class="fa-solid fa-spinner fa-spin"></i>
-                <span>Loading incoming requests...</span>
-            </div>
-        </td></tr>`;
+    if (tbody && !(window.allProjectRequests || []).length) {
+        tbody.innerHTML = `
+            <tr><td colspan="6" class="empty-queue-row">
+                <div class="empty-queue-content">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Loading incoming requests...</span>
+                </div>
+            </td></tr>`;
+    }
 
     try {
         const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
@@ -640,16 +887,14 @@ async function loadRequestsFromServer() {
             return;
         }
 
-        const response = await fetch('/api/requests', {
+        const response = await fetch('/api/requests?limit=100', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
 
-        // Session expired — show message and redirect
         if (response.status === 401 || response.status === 403) {
             localStorage.removeItem('ather_session');
-            if (counter) counter.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Session expired';
             if (tbody) tbody.innerHTML = `
-                <tr><td colspan="8" class="empty-queue-row">
+                <tr><td colspan="6" class="empty-queue-row">
                     <div class="empty-queue-content">
                         <i class="fa-solid fa-lock"></i>
                         <span>Session expired. <a href="/Login/login.html" style="color:var(--primary-purple)">Please log in again.</a></span>
@@ -660,54 +905,10 @@ async function loadRequestsFromServer() {
         }
 
         const data = await response.json();
-
-        if (!data.success || !data.requests || data.requests.length === 0) {
-            window.allProjectRequests = [];
-            if (tbody) {
-                tbody.innerHTML = `
-                    <tr id="emptyQueueRow">
-                        <td colspan="8" class="empty-queue-row">
-                            <div class="empty-queue-content">
-                                <i class="fa-regular fa-folder-open"></i>
-                                <span>No active project requests in queue. (Waiting for incoming client submissions)</span>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }
-            if (counter) counter.innerHTML = '<i class="fa-solid fa-inbox"></i> 0 Requests';
-            return;
-        }
-
-        window.allProjectRequests = data.requests;
-
-        if (tbody) tbody.innerHTML = '';
-        if (counter) {
-            const count = data.requests.length;
-            counter.innerHTML = `<i class="fa-solid fa-list-check"></i> ${count} Project Request${count === 1 ? '' : 's'}`;
-        }
-
-        data.requests.forEach((req) => {
-            const shortId = req._id ? req._id.slice(-6).toUpperCase() : 'REQ';
-            const category = PLATFORM_LABELS[req.targetPlatform] || req.targetPlatform || 'General';
-            const date = req.createdAt ? new Date(req.createdAt).toLocaleDateString() : 'Recent';
-
-            addSampleRequestToQueue(
-                shortId,
-                req.fullName || 'Client',
-                req.specifications || '',
-                category,
-                date,
-                req.status || 'Pending',
-                req._id,
-                req.workEmail || '',
-                req.fileName || '',
-                req.fileKey  || ''
-            );
-        });
+        window.allProjectRequests = (data.success && Array.isArray(data.requests)) ? data.requests : [];
+        renderOpsHub();
     } catch (error) {
         console.error('Could not load requests from server:', error);
-        if (counter) counter.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Server Offline';
     }
 }
 
@@ -844,6 +1045,13 @@ async function deletePublishedModel(productId) {
     }
 }
 
+function buildAdminVideoHtml(mediaUrl, customThumbnailUrl) {
+    const hasCustomPoster = Boolean(customThumbnailUrl && String(customThumbnailUrl).trim());
+    const posterAttr = hasCustomPoster ? ` poster="${escapeHtml(customThumbnailUrl)}"` : '';
+    const srcWithFrame = hasCustomPoster ? mediaUrl : `${mediaUrl}#t=0.5`;
+    return `<video muted loop playsinline controls preload="auto"${posterAttr} src="${escapeHtml(srcWithFrame)}"></video>`;
+}
+
 function buildAdminProductCard(p) {
     const card = document.createElement('div');
     card.className = 'asset-card';
@@ -851,7 +1059,6 @@ function buildAdminProductCard(p) {
     card.setAttribute('data-category', CATEGORY_FILTER_MAP[p.category] || '3d');
 
     const mediaUrl = p.previewUrl || p.thumbnailUrl || '../../Assets/Model_1.PNG';
-    const posterUrl = p.thumbnailUrl || '../../Assets/Model_1.PNG';
     const isVideo = p.mediaType === 'video';
     const tagsHtml = (Array.isArray(p.format) && p.format.length ? p.format : [p.category || 'Server'])
         .map(t => `<span class="tag">${escapeHtml(t)}</span>`)
@@ -860,7 +1067,7 @@ function buildAdminProductCard(p) {
     card.innerHTML = `
         <div class="asset-preview">
             ${isVideo
-                ? `<video muted loop playsinline controls preload="metadata" poster="${escapeHtml(posterUrl)}"><source src="${escapeHtml(mediaUrl)}" type="video/mp4"></video>`
+                ? buildAdminVideoHtml(mediaUrl, p.thumbnailUrl)
                 : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.title)}">`}
             <div class="asset-badge">${escapeHtml(p.category || '3D Model')}</div>
         </div>
@@ -920,13 +1127,12 @@ async function loadPublishedModelsFromServer() {
             } else {
                 lwGrid.innerHTML = latestWorkItems.map(item => {
                     const mediaUrl = item.previewUrl || item.thumbnailUrl || '../../Assets/Model_1.PNG';
-                    const posterUrl = item.thumbnailUrl || '../../Assets/Model_1.PNG';
                     const isVideo = item.mediaType === 'video';
                     return `
                         <div class="lw-banner-card">
                             <div class="lw-banner-media">
                                 ${isVideo
-                                    ? `<video muted loop playsinline controls preload="metadata" poster="${escapeHtml(posterUrl)}"><source src="${escapeHtml(mediaUrl)}" type="video/mp4"></video>`
+                                    ? buildAdminVideoHtml(mediaUrl, item.thumbnailUrl)
                                     : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(item.title)}">`}
                             </div>
                             <div class="lw-banner-body">
@@ -954,9 +1160,275 @@ async function loadPublishedModelsFromServer() {
     }
 }
 
+// --- Customer Orders & Private Model Delivery ---
+window.allAdminOrders = [];
+
+function openDeliverModelModal(prefill = null) {
+    const form = document.getElementById('deliverModelForm');
+    if (form) form.reset();
+
+    const targetInput = document.getElementById('deliverTargetId');
+    const summaryEl = document.getElementById('deliverTargetSummary');
+    const noteInput = document.getElementById('deliverNote');
+    const extInput = document.getElementById('deliverExternalUrl');
+
+    if (prefill && prefill.targetId) {
+        if (targetInput) targetInput.value = prefill.targetId;
+        if (noteInput && prefill.note) noteInput.value = prefill.note;
+        if (extInput && prefill.externalUrl) extInput.value = prefill.externalUrl;
+        if (summaryEl) {
+            summaryEl.style.display = 'block';
+            summaryEl.innerHTML = `
+                <strong>Delivering to:</strong> ${escapeHtml(prefill.customerName || 'Customer')}
+                ${prefill.customerEmail ? `(${escapeHtml(prefill.customerEmail)})` : ''}<br>
+                <span><strong>Item / Platform:</strong> ${escapeHtml(prefill.itemLabel || '3D Model')}</span>
+            `;
+        }
+    } else if (summaryEl) {
+        summaryEl.style.display = 'none';
+        summaryEl.innerHTML = '';
+    }
+
+    openModal('deliverModelModal');
+}
+
+function openDeliverModelByRequest(mongoId) {
+    const req = (window.allProjectRequests || []).find(r => r._id === mongoId);
+    if (!req) return;
+    openDeliverModelModal({
+        targetId: req.orderId || req.requestCode || req._id,
+        customerName: req.fullName || req.user?.name || 'Customer',
+        customerEmail: req.workEmail || req.user?.email || '',
+        itemLabel: `${req.targetPlatform || 'Custom Request'} (${req.requestCode || req._id})`,
+        note: req.delivery?.note || req.adminNote || '',
+        externalUrl: req.delivery?.externalUrl || '',
+    });
+}
+
+function openDeliverModelByOrder(orderMongoId) {
+    const order = (window.allAdminOrders || []).find(o => o._id === orderMongoId);
+    if (!order) return;
+    openDeliverModelModal({
+        targetId: order.orderId || order._id,
+        customerName: order.user?.name || 'Customer',
+        customerEmail: order.user?.email || '',
+        itemLabel: `${order.title}${order.request?.requestCode ? ' · ' + order.request.requestCode : ''}`,
+        note: order.delivery?.note || '',
+        externalUrl: order.delivery?.externalUrl || '',
+    });
+}
+
+async function handleDeliverModelSubmit(event) {
+    event.preventDefault();
+    const targetId = document.getElementById('deliverTargetId')?.value?.trim();
+    const modelFile = document.getElementById('deliverModelFile')?.files?.[0];
+    const externalUrl = document.getElementById('deliverExternalUrl')?.value?.trim() || '';
+    const deliveryNote = document.getElementById('deliverNote')?.value?.trim() || '';
+    const submitBtn = document.getElementById('deliverModelSubmitBtn');
+
+    if (!targetId) {
+        showAdminToast('Please enter an Order ID or Request ID.', 'error');
+        return;
+    }
+    if (!modelFile && !externalUrl) {
+        showAdminToast('Select a 3D model file or enter an external download link.', 'error');
+        return;
+    }
+
+    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
+    const token = session.token || '';
+    if (!token) {
+        showAdminToast('Session expired. Please log in again.', 'error');
+        return;
+    }
+
+    const origHtml = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Delivering...';
+
+    try {
+        const fd = new FormData();
+        if (modelFile) fd.append('modelFile', modelFile);
+        if (externalUrl) fd.append('externalUrl', externalUrl);
+        if (deliveryNote) fd.append('deliveryNote', deliveryNote);
+
+        const res = await fetch(`/api/orders/${encodeURIComponent(targetId)}/deliver`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Delivery failed');
+        }
+
+        closeModal('deliverModelModal');
+        showAdminToast(data.message || `Model delivered to ${targetId}!`, 'success');
+        await Promise.all([loadRequestsFromServer(), loadAdminOrders()]);
+    } catch (err) {
+        showAdminToast(err.message || 'Could not deliver model.', 'error');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origHtml;
+    }
+}
+
+async function downloadAdminDelivery(identifier, fileName) {
+    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
+    const token = session.token || '';
+    try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(identifier)}/delivery/download`, {
+            headers: { 'Authorization': `Bearer ${token}` },
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.message || 'Download failed');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || `${identifier}-model`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch (err) {
+        showAdminToast(err.message || 'Could not download file.', 'error');
+    }
+}
+
+function renderFilteredOrders() {
+    const tbody = document.getElementById('adminOrdersTableBody');
+    const pagBar = document.getElementById('ordersPaginationBar');
+    const metaEl = document.getElementById('opsShowingMeta');
+    if (!tbody) return;
+
+    const orders = window.allAdminOrders || [];
+    const filtered = orders.filter(o => {
+        if (opsState.orderStatus === 'active') {
+            if (!['Placed', 'Processing', 'Completed'].includes(o.status)) return false;
+        } else if (opsState.orderStatus !== 'all' && o.status !== opsState.orderStatus) {
+            return false;
+        }
+        if (!opsState.query) return true;
+        const hay = `${o.orderId || ''} ${o.request?.requestCode || ''} ${o.user?.name || ''} ${o.user?.email || ''} ${o.title || ''} ${o.targetPlatform || ''}`.toLowerCase();
+        return hay.includes(opsState.query);
+    });
+
+    const visible = opsState.showAllOrders ? filtered : filtered.slice(0, opsState.pageSize);
+    if (metaEl && opsState.activeTab === 'orders') {
+        metaEl.textContent = `Showing ${visible.length} of ${filtered.length} order${filtered.length === 1 ? '' : 's'}`;
+    }
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="empty-queue-row">
+                    <div class="empty-queue-content">
+                        <i class="fa-solid fa-box-open"></i>
+                        <span>No customer orders match your current filter.</span>
+                    </div>
+                </td>
+            </tr>`;
+        if (pagBar) pagBar.innerHTML = '';
+        return;
+    }
+
+    tbody.innerHTML = visible.map(o => {
+        const statusClass = (o.status || 'Placed').toLowerCase();
+        const reqCode = o.request?.requestCode ? `<span class="order-sub-code">${escapeHtml(o.request.requestCode)}</span>` : '';
+        const custName = o.user?.name || 'Customer';
+        const custEmail = o.user?.email || '';
+        const hasFile = Boolean(o.delivery?.fileId && o.delivery?.fileName);
+        const hasLink = Boolean(o.delivery?.externalUrl && /^https?:\/\//i.test(o.delivery.externalUrl));
+
+        const platformNice = PLATFORM_LABELS[o.targetPlatform] || o.targetPlatform || '';
+        const itemSub = o.orderType === 'custom_request'
+            ? (platformNice ? `Custom Commission · ${platformNice}` : 'Custom Commission')
+            : `Catalog · ${o.category || '3D Model'}`;
+
+        let assetBadge = '';
+        if (hasFile) {
+            const shortName = o.delivery.fileName.length > 20 ? o.delivery.fileName.slice(0, 17) + '...' : o.delivery.fileName;
+            assetBadge = `
+                <button type="button" class="client-file-btn" style="margin-top:6px;" onclick="downloadAdminDelivery('${escapeHtml(o.orderId)}', '${escapeHtml(o.delivery.fileName)}')" title="Download ${escapeHtml(o.delivery.fileName)}">
+                    <i class="fa-solid fa-cube"></i>
+                    <span class="file-name-text">${escapeHtml(shortName)}</span>
+                </button>`;
+        } else if (hasLink) {
+            assetBadge = `<a href="${escapeHtml(o.delivery.externalUrl)}" target="_blank" rel="noopener noreferrer" class="client-file-btn" style="margin-top:6px;"><i class="fa-solid fa-link"></i> Delivery Link</a>`;
+        }
+
+        return `
+            <tr>
+                <td><span class="request-id-badge">${escapeHtml(o.orderId)}</span>${reqCode}</td>
+                <td>
+                    <div class="client-name-cell" title="${escapeHtml(custEmail || custName)}">
+                        <div class="client-avatar"><i class="fa-solid fa-user"></i></div>
+                        <div class="client-info">
+                            <span class="client-name">${escapeHtml(custName)}</span>
+                            ${custEmail ? `<span class="client-email">${escapeHtml(custEmail)}</span>` : ''}
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <span class="order-item-title" title="${escapeHtml(o.title)}">${escapeHtml(o.title)}</span>
+                    <span class="order-item-sub">${escapeHtml(itemSub)}</span>
+                </td>
+                <td class="date-cell">${o.amount > 0 ? '₹' + escapeHtml(o.amount.toLocaleString()) : 'Free / Quote'}</td>
+                <td class="status-cell">
+                    <div><span class="status-badge ${escapeHtml(statusClass)}"><span>${escapeHtml(o.status)}</span></span></div>
+                    ${assetBadge}
+                </td>
+                <td class="actions-cell">
+                    <div class="queue-actions">
+                        <button type="button" class="btn-deliver btn-sm" onclick="openDeliverModelByOrder('${escapeHtml(o._id)}')">
+                            ${o.status === 'Delivered' ? 'Update File' : 'Deliver Model'}
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+    }).join('');
+
+    if (pagBar) {
+        if (filtered.length > opsState.pageSize) {
+            pagBar.innerHTML = `
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleOpsShowAll('orders')">
+                    ${opsState.showAllOrders ? `Show Compact (${opsState.pageSize})` : `Show All Orders (${filtered.length})`}
+                </button>`;
+        } else {
+            pagBar.innerHTML = '';
+        }
+    }
+}
+
+async function loadAdminOrders() {
+    const tbody = document.getElementById('adminOrdersTableBody');
+    if (!tbody) return;
+
+    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
+    const token = session.token || '';
+    if (!token) return;
+
+    try {
+        const res = await fetch('/api/orders?limit=100', {
+            headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) return;
+
+        window.allAdminOrders = data.orders || [];
+        renderOpsHub();
+    } catch (err) {
+        console.warn('Could not load admin orders:', err.message);
+    }
+}
+
 // Initialize admin profile and load real requests & published models on page load
 document.addEventListener('DOMContentLoaded', () => {
     loadAdminProfileData();
     loadRequestsFromServer();
+    loadAdminOrders();
     loadPublishedModelsFromServer();
 });

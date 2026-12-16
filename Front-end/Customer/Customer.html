@@ -26,14 +26,12 @@
                 <a href="#models-2d">2D Models</a>
                 <a href="#models-3d">3D Models</a>
                 <a href="#request-model">Request A Model</a>
+                <a href="/orders">Orders</a>
                 <a href="#environment">Environment</a>
-                <a href="#about">About Us</a>
-                <a href="#my-requests" class="mobile-only-link"><i class="fa-solid fa-list-check"></i> My Requests</a>
+                <a href="/orders" class="mobile-only-link"><i class="fa-solid fa-receipt"></i> Orders &amp; Requests</a>
                 <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
             </nav>
             <div class="nav-actions">
-                <a href="#about" class="lang-toggle">About</a>
-
                 <!-- Account Profile Menu -->
                 <div class="user-account-menu" id="userAccountMenu">
                     <button type="button" class="account-menu-btn" id="accountMenuBtn" aria-haspopup="true" aria-expanded="false" title="Account & Profile">
@@ -55,11 +53,18 @@
                         <div class="dropdown-divider"></div>
 
                         <div class="dropdown-menu-links">
+                            <a href="/orders" class="dropdown-item" id="accountMenuOrders">
+                                <i class="fa-solid fa-receipt"></i>
+                                <div class="item-text">
+                                    <strong>Orders &amp; Requests</strong>
+                                    <span>Order IDs &amp; request history</span>
+                                </div>
+                            </a>
                             <a href="#my-requests" class="dropdown-item" id="accountMenuMyRequests">
                                 <i class="fa-solid fa-layer-group"></i>
                                 <div class="item-text">
                                     <strong>My Requests</strong>
-                                    <span>Track your submitted models</span>
+                                    <span>Quick status preview</span>
                                 </div>
                             </a>
                             <a href="#request-model" class="dropdown-item" id="accountMenuNewRequest">
@@ -239,7 +244,12 @@
 
     <!-- My Requests Section -->
     <section class="section my-requests-section" id="my-requests">
-        <h2 class="section-title">My Requests</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:32px;">
+            <h2 class="section-title" style="margin-bottom:0;">My Requests</h2>
+            <a href="/orders" class="btn-orders-link">
+                <i class="fa-solid fa-receipt"></i> View Full Order &amp; Request History &rarr;
+            </a>
+        </div>
         <div id="my-requests-list"></div>
     </section>
 
@@ -257,6 +267,7 @@
                     <li><a href="#models-3d">3D Models</a></li>
                     <li><a href="#environment">Environments</a></li>
                     <li><a href="#request-model">Request a Model</a></li>
+                    <li><a href="/orders">Order &amp; Request History</a></li>
                 </ul>
             </div>
             <div class="footer-column">

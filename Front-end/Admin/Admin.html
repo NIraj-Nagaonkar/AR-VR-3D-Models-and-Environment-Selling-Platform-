@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,16 +10,28 @@
     <!-- Include FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Link External Stylesheet (Sky Blue & White Theme) -->
-    <link rel="stylesheet" href="Admin.css?v=skyblue">
+    <link rel="stylesheet" href="Admin.css?v=skyblue3">
 </head>
+
 <body>
 
     <!-- Navigation Header -->
     <header>
         <div class="nav-container">
             <a href="#" class="logo"><i class="fa-solid fa-cube"></i>Aether<span>3D</span></a>
+
+            <nav class="admin-nav-links" aria-label="Admin Sections">
+                <a href="#assets" class="admin-nav-link"
+                    onclick="return jumpToAdminSection('assets', { assetCategory: 'all' }, this)">Models</a>
+                <a href="#latest-work-admin" class="admin-nav-link"
+                    onclick="return jumpToAdminSection('latest-work-admin', {}, this)">Latest Work</a>
+                <a href="#orders-delivery-admin" class="admin-nav-link"
+                    onclick="return jumpToAdminSection('orders-delivery-admin', {}, this)">Requests &amp; Orders</a>
+            </nav>
+
             <div class="nav-actions">
-                <button class="btn btn-outline btn-sm btn-settings-nav" onclick="openSettingsModal()"><i class="fa-solid fa-gear"></i> Settings</button>
+                <button class="btn btn-outline btn-sm btn-settings-nav" onclick="openSettingsModal()"><i
+                        class="fa-solid fa-gear"></i> Settings</button>
                 <!-- 3-line Hamburger Menu Button -->
                 <button class="menu-toggle" onclick="toggleMenuDropdown()" aria-label="Menu">
                     <span></span>
@@ -50,7 +63,8 @@
         <div class="hero-content">
             <div class="hero-text">
                 <h1>Next-Gen AR/VR Models &amp; Environments</h1>
-                <p>Explore high-fidelity company 3D AR/VR models and immersive spatial environments powered by real-time WebGL rendering systems.</p>
+                <p>Explore high-fidelity company 3D AR/VR models and immersive spatial environments powered by real-time
+                    WebGL rendering systems.</p>
                 <div class="hero-actions">
                     <a href="#assets" class="btn btn-accent">Explore 3D Assets</a>
                 </div>
@@ -65,28 +79,35 @@
                 <div style="width: 100%;">
                     <div>
                         <h2>Company 3D AR/VR Models &amp; Environments</h2>
-                        <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive environment configurations.</p>
+                        <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive
+                            environment configurations.</p>
                     </div>
-                    
+
                     <!-- Portfolio Filter Tabs -->
                     <div class="asset-tags" style="margin-top: 1.5rem; gap: 0.75rem;">
-                        <button class="btn btn-outline btn-sm tab-btn active" onclick="filterAssets('all', this)">All Models</button>
-                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('3d', this)">3D Models</button>
-                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('2d', this)">2D Models</button>
-                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('ar', this)">AR Assets</button>
-                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('vr', this)">VR Environments</button>
-                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('twins', this)">Digital Twins</button>
+                        <button class="btn btn-outline btn-sm tab-btn active" onclick="filterAssets('all', this)">All
+                            Models</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('3d', this)">3D
+                            Models</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('2d', this)">2D
+                            Models</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('ar', this)">AR
+                            Assets</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('vr', this)">VR
+                            Environments</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('twins', this)">Digital
+                            Twins</button>
                     </div>
                 </div>
             </div>
 
             <!-- Asset Grid Layout -->
             <div class="asset-grid" id="assetGridContainer">
-                
+
                 <!-- Card 1 -->
                 <div class="asset-card" data-category="ar">
                     <div class="asset-preview">
-                        
+
                         <div class="asset-badge">AR Ready</div>
                     </div>
                     <div class="asset-details">
@@ -105,7 +126,7 @@
                 <!-- Card 2 -->
                 <div class="asset-card" data-category="vr">
                     <div class="asset-preview">
-                        
+
                         <div class="asset-badge badge-vr">VR Immersive</div>
                     </div>
                     <div class="asset-details">
@@ -124,7 +145,7 @@
                 <!-- Card 3 -->
                 <div class="asset-card" data-category="twins">
                     <div class="asset-preview">
-                        
+
                         <div class="asset-badge">Optimized</div>
                     </div>
                     <div class="asset-details">
@@ -145,7 +166,8 @@
     </section>
 
     <!-- Latest Work Showcase Section (Matches Customer Latest Work Banner) -->
-    <section id="latest-work-admin" class="section-padding" style="background: #F8FAFC; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
+    <section id="latest-work-admin" class="section-padding"
+        style="background: #F8FAFC; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
         <div class="container">
             <div class="section-header" style="max-width: 100%; margin-bottom: 1.75rem;">
                 <div style="width: 100%;" class="section-header-top">
@@ -159,7 +181,8 @@
             </div>
 
             <div id="latestWorkAdminGrid">
-                <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button" tabindex="0">
+                <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button"
+                    tabindex="0">
                     <div class="lw-banner-media lw-add-placeholder">
                         <div class="lw-add-circle">
                             <i class="fa-solid fa-plus"></i>
@@ -177,48 +200,125 @@
         </div>
     </section>
 
-    <!-- Queue Project Request Section -->
-    <section class="section-padding queue-section">
+    <!-- Dynamic Project Requests & Customer Orders Hub -->
+    <section id="orders-delivery-admin" class="section-padding queue-section">
         <div class="container">
             <div class="queue-section-header">
                 <div>
-                    <h2>Incoming Project Requests Queue</h2>
-                    <p>Review incoming client project configuration requests, inspect spatial asset details, and manage approval queues.</p>
+                    <h2>Requests &amp; Orders Operations</h2>
+                    <p>Review incoming requests, track generated Order IDs, and deliver private 3D models directly to customers.</p>
                 </div>
                 <div class="queue-header-actions">
-                    <span class="queue-counter" id="queueCounter"><i class="fa-solid fa-list-check"></i> Loading requests...</span>
-                    <button class="btn btn-refresh btn-sm" onclick="loadRequestsFromServer()" title="Refresh Queue">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openDeliverModelModal()">
+                        <i class="fa-solid fa-upload"></i> Deliver by ID
+                    </button>
+                    <button type="button" class="btn btn-refresh btn-sm" onclick="refreshOpsHub()" title="Refresh Data">
                         <i class="fa-solid fa-rotate-right"></i> Refresh
                     </button>
                 </div>
             </div>
 
-            <div class="queue-table-container">
-                <table class="queue-table">
-                    <thead>
-                        <tr>
-                            <th>Request ID</th>
-                            <th>Client Name</th>
-                            <th>Custom Description</th>
-                            <th>Category</th>
-                            <th>Client File</th>
-                            <th>Submitted Date</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="queueTableBody">
-                        <!-- Empty state row initialization (No false mockup records pre-loaded) -->
-                        <tr id="emptyQueueRow">
-                            <td colspan="8" class="empty-queue-row">
-                                <div class="empty-queue-content">
-                                    <i class="fa-regular fa-folder-open"></i>
-                                    <span>No active project requests in queue. (Waiting for incoming client submissions)</span>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+            <!-- Live Clickable KPI Cards -->
+            <div class="ops-kpi-grid">
+                <button type="button" class="ops-kpi-card" onclick="quickFilterOps('requests', 'all')">
+                    <span class="ops-kpi-label">Total Requests</span>
+                    <span class="ops-kpi-value" id="kpiTotalRequests">0</span>
+                </button>
+                <button type="button" class="ops-kpi-card ops-kpi-warn" onclick="quickFilterOps('requests', 'Pending')">
+                    <span class="ops-kpi-label">Pending Review</span>
+                    <span class="ops-kpi-value" id="kpiPendingRequests">0</span>
+                </button>
+                <button type="button" class="ops-kpi-card ops-kpi-info" onclick="quickFilterOps('orders', 'active')">
+                    <span class="ops-kpi-label">Awaiting Delivery</span>
+                    <span class="ops-kpi-value" id="kpiAwaitingDelivery">0</span>
+                </button>
+                <button type="button" class="ops-kpi-card ops-kpi-success" onclick="quickFilterOps('orders', 'Delivered')">
+                    <span class="ops-kpi-label">Delivered Models</span>
+                    <span class="ops-kpi-value" id="kpiDeliveredModels">0</span>
+                </button>
+            </div>
+
+            <!-- View Tabs + Live Search & Status Chips -->
+            <div class="ops-toolbar">
+                <div class="ops-tabs" role="tablist">
+                    <button type="button" class="ops-tab active" id="opsTabRequests" onclick="switchAdminOpsTab('requests')">
+                        <i class="fa-solid fa-list-check"></i> Incoming Requests
+                        <span class="ops-tab-badge" id="queueCounter">0</span>
+                    </button>
+                    <button type="button" class="ops-tab" id="opsTabOrders" onclick="switchAdminOpsTab('orders')">
+                        <i class="fa-solid fa-box"></i> Customer Orders &amp; Delivery
+                        <span class="ops-tab-badge" id="adminOrdersCounter">0</span>
+                    </button>
+                </div>
+
+                <div class="ops-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="opsSearchInput" placeholder="Search REQ / ORD ID, client name, email, or item..."
+                        oninput="onOpsSearchInput(this.value)">
+                </div>
+            </div>
+
+            <div class="ops-status-bar">
+                <div class="ops-status-chips" id="opsStatusChips"></div>
+                <span class="ops-showing-meta" id="opsShowingMeta"></span>
+            </div>
+
+            <!-- Panel 1: Incoming Requests -->
+            <div id="opsPanelRequests" class="ops-panel active">
+                <div class="queue-table-container">
+                    <table class="queue-table queue-table-compact">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Client</th>
+                                <th>Request Summary &amp; File</th>
+                                <th>Submitted</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="queueTableBody">
+                            <tr id="emptyQueueRow">
+                                <td colspan="6" class="empty-queue-row">
+                                    <div class="empty-queue-content">
+                                        <i class="fa-regular fa-folder-open"></i>
+                                        <span>Loading incoming requests...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ops-pagination" id="requestsPaginationBar"></div>
+            </div>
+
+            <!-- Panel 2: Customer Orders & Delivery -->
+            <div id="opsPanelOrders" class="ops-panel" style="display: none;">
+                <div class="queue-table-container">
+                    <table class="queue-table queue-table-compact">
+                        <thead>
+                            <tr>
+                                <th>Order / Request ID</th>
+                                <th>Customer</th>
+                                <th>Model / Item</th>
+                                <th>Amount</th>
+                                <th>Status &amp; Asset</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminOrdersTableBody">
+                            <tr>
+                                <td colspan="6" class="empty-queue-row">
+                                    <div class="empty-queue-content">
+                                        <i class="fa-solid fa-box-open"></i>
+                                        <span>Loading customer orders...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ops-pagination" id="ordersPaginationBar"></div>
             </div>
         </div>
     </section>
@@ -228,18 +328,22 @@
         <div class="modal-content-box settings-modal-box">
             <div class="modal-header">
                 <h3><i class="fa-solid fa-user-shield"></i> Administrator Account &amp; System</h3>
-                <button class="close-drawer-btn" onclick="closeModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
+                <button class="close-drawer-btn" onclick="closeModal('settingsModal')"><i
+                        class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Settings Navigation Tabs -->
             <div class="settings-nav-tabs">
-                <button type="button" class="settings-tab-btn active" id="tabBtnProfile" onclick="switchSettingsTab('profile')">
+                <button type="button" class="settings-tab-btn active" id="tabBtnProfile"
+                    onclick="switchSettingsTab('profile')">
                     <i class="fa-solid fa-user-gear"></i> Account Profile
                 </button>
-                <button type="button" class="settings-tab-btn" id="tabBtnSession" onclick="switchSettingsTab('session')">
+                <button type="button" class="settings-tab-btn" id="tabBtnSession"
+                    onclick="switchSettingsTab('session')">
                     <i class="fa-solid fa-server"></i> System &amp; Session
                 </button>
-                <button type="button" class="settings-tab-btn" id="tabBtnSecurity" onclick="switchSettingsTab('security')">
+                <button type="button" class="settings-tab-btn" id="tabBtnSecurity"
+                    onclick="switchSettingsTab('security')">
                     <i class="fa-solid fa-shield-halved"></i> Security &amp; Access
                 </button>
             </div>
@@ -257,12 +361,15 @@
                             <div class="admin-hero-meta">
                                 <div class="admin-hero-title-row">
                                     <h4 id="adminModalNameDisplay">Admin</h4>
-                                    <span class="admin-verified-tag"><i class="fa-solid fa-circle-check"></i> Verified Admin</span>
+                                    <span class="admin-verified-tag"><i class="fa-solid fa-circle-check"></i> Verified
+                                        Admin</span>
                                 </div>
                                 <span class="admin-hero-email" id="adminModalEmailDisplay">ather3dadmin@gmail.com</span>
                                 <div class="admin-hero-badges">
-                                    <span class="admin-badge-pill"><i class="fa-solid fa-key"></i> Full RBAC Level 1</span>
-                                    <span class="admin-badge-pill"><i class="fa-solid fa-clock"></i> 8-Hour JWT Session</span>
+                                    <span class="admin-badge-pill"><i class="fa-solid fa-key"></i> Full RBAC Level
+                                        1</span>
+                                    <span class="admin-badge-pill"><i class="fa-solid fa-clock"></i> 8-Hour JWT
+                                        Session</span>
                                 </div>
                             </div>
                         </div>
@@ -295,8 +402,10 @@
                             <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
                         </button>
                         <div style="flex: 1;"></div>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('settingsModal')">Close</button>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-check"></i> Save Changes</button>
+                        <button type="button" class="btn btn-outline btn-sm"
+                            onclick="closeModal('settingsModal')">Close</button>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-check"></i> Save
+                            Changes</button>
                     </div>
                 </form>
             </div>
@@ -313,11 +422,13 @@
                         <div class="session-meta-grid">
                             <div class="session-meta-item">
                                 <span class="session-meta-label">Device &amp; OS</span>
-                                <span class="session-meta-val"><i class="fa-brands fa-windows"></i> Windows 11 · Desktop</span>
+                                <span class="session-meta-val"><i class="fa-brands fa-windows"></i> Windows 11 ·
+                                    Desktop</span>
                             </div>
                             <div class="session-meta-item">
                                 <span class="session-meta-label">Browser Engine</span>
-                                <span class="session-meta-val"><i class="fa-brands fa-chrome"></i> Chrome / WebGL 2.0</span>
+                                <span class="session-meta-val"><i class="fa-brands fa-chrome"></i> Chrome / WebGL
+                                    2.0</span>
                             </div>
                             <div class="session-meta-item">
                                 <span class="session-meta-label">Host Address</span>
@@ -334,14 +445,16 @@
                     <div class="session-logs-container">
                         <div class="session-logs-header">
                             <h5><i class="fa-solid fa-list-check"></i> Recent Activity Logs</h5>
-                            <button type="button" class="clear-logs-btn" onclick="clearSessionLogs()">Clear Logs</button>
+                            <button type="button" class="clear-logs-btn" onclick="clearSessionLogs()">Clear
+                                Logs</button>
                         </div>
                         <div class="session-logs-list" id="sessionLogsList">
                             <div class="session-log-entry">
                                 <div class="log-entry-icon"><i class="fa-solid fa-key"></i></div>
                                 <div class="log-entry-content">
                                     <span class="log-entry-title">Admin Authentication Verified</span>
-                                    <span class="log-entry-desc">JWT token authorized for Lead Spatial Administrator</span>
+                                    <span class="log-entry-desc">JWT token authorized for Lead Spatial
+                                        Administrator</span>
                                 </div>
                                 <span class="log-entry-time">Active</span>
                             </div>
@@ -365,8 +478,10 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('settingsModal')">Close</button>
-                    <button type="button" class="btn btn-reject btn-sm" onclick="logoutAdmin()"><i class="fa-solid fa-arrow-right-from-bracket"></i> End Session &amp; Log Out</button>
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="closeModal('settingsModal')">Close</button>
+                    <button type="button" class="btn btn-reject btn-sm" onclick="logoutAdmin()"><i
+                            class="fa-solid fa-arrow-right-from-bracket"></i> End Session &amp; Log Out</button>
                 </div>
             </div>
 
@@ -396,7 +511,7 @@
                         <!-- Security & Privacy Toggles -->
                         <div class="security-card" style="margin-top: 1rem;">
                             <h5><i class="fa-solid fa-shield-halved"></i> Security &amp; Privacy Preferences</h5>
-                            
+
                             <div class="security-toggle-item">
                                 <div class="toggle-text">
                                     <strong>Two-Factor Authentication (2FA)</strong>
@@ -432,8 +547,10 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('settingsModal')">Close</button>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-shield-check"></i> Save Security &amp; Privacy</button>
+                        <button type="button" class="btn btn-outline btn-sm"
+                            onclick="closeModal('settingsModal')">Close</button>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-shield-check"></i>
+                            Save Security &amp; Privacy</button>
                     </div>
                 </form>
             </div>
@@ -445,7 +562,8 @@
         <div class="modal-content-box request-details-modal-box">
             <div class="modal-header">
                 <h3><i class="fa-solid fa-file-circle-check"></i> Project Request Details</h3>
-                <button class="close-drawer-btn" onclick="closeModal('requestDetailsModal')"><i class="fa-solid fa-xmark"></i></button>
+                <button class="close-drawer-btn" onclick="closeModal('requestDetailsModal')"><i
+                        class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
                 <div class="detail-meta-grid">
@@ -498,7 +616,8 @@
                 </div>
             </div>
             <div class="modal-footer" id="detailModalFooter">
-                <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailsModal')">Close</button>
+                <button type="button" class="btn btn-outline btn-sm"
+                    onclick="closeModal('requestDetailsModal')">Close</button>
             </div>
         </div>
     </div>
@@ -508,14 +627,16 @@
         <div class="modal-content-box settings-modal-box">
             <div class="modal-header">
                 <h3><i class="fa-solid fa-cloud-arrow-up"></i> Upload Model Media to Server</h3>
-                <button class="close-drawer-btn" onclick="closeModal('uploadModelModal')"><i class="fa-solid fa-xmark"></i></button>
+                <button class="close-drawer-btn" onclick="closeModal('uploadModelModal')"><i
+                        class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="uploadModelForm" onsubmit="handlePublishModel(event)">
                 <div class="modal-body">
                     <div class="admin-form-grid">
                         <div class="modal-group">
                             <label for="uploadModelTitle">Model Title</label>
-                            <input type="text" id="uploadModelTitle" placeholder="e.g. Sci-Fi Rover 3D Showcase" required>
+                            <input type="text" id="uploadModelTitle" placeholder="e.g. Sci-Fi Rover 3D Showcase"
+                                required>
                         </div>
                         <div class="modal-group">
                             <label for="uploadModelCategory">Section / Category</label>
@@ -540,13 +661,16 @@
 
                     <div class="modal-group" style="margin-top: 0.75rem;">
                         <label for="uploadModelDescription">Description</label>
-                        <textarea id="uploadModelDescription" rows="3" placeholder="Brief description of the model, poly count, or interaction..." style="width:100%;padding:0.65rem;border:1px solid var(--border-light);border-radius:8px;font-family:inherit;"></textarea>
+                        <textarea id="uploadModelDescription" rows="3"
+                            placeholder="Brief description of the model, poly count, or interaction..."
+                            style="width:100%;padding:0.65rem;border:1px solid var(--border-light);border-radius:8px;font-family:inherit;"></textarea>
                     </div>
 
                     <div class="admin-form-grid" style="margin-top: 0.75rem;">
                         <div class="modal-group">
                             <label for="uploadMediaFile">Image or Video File (stored on server)</label>
-                            <input type="file" id="uploadMediaFile" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm,.mov,.m4v" required>
+                            <input type="file" id="uploadMediaFile"
+                                accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm,.mov,.m4v" required>
                         </div>
                         <div class="modal-group">
                             <label for="uploadPosterFile">Optional Video Poster Image</label>
@@ -555,9 +679,57 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('uploadModelModal')">Cancel</button>
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="closeModal('uploadModelModal')">Cancel</button>
                     <button type="submit" class="btn btn-primary btn-sm" id="uploadModelSubmitBtn">
                         <i class="fa-solid fa-database"></i> Upload &amp; Publish
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Deliver 3D Model to Specific Customer Modal -->
+    <div class="modal-overlay" id="deliverModelModal">
+        <div class="modal-content-box settings-modal-box">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-upload"></i> Deliver Model to Customer</h3>
+                <button class="close-drawer-btn" onclick="closeModal('deliverModelModal')"><i
+                        class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="deliverModelForm" onsubmit="handleDeliverModelSubmit(event)">
+                <div class="modal-body">
+                    <div id="deliverTargetSummary" class="deliver-target-banner" style="display:none;"></div>
+
+                    <div class="modal-group">
+                        <label for="deliverTargetId">Target Order ID or Request ID</label>
+                        <input type="text" id="deliverTargetId" placeholder="e.g. ORD-2026-A1B2C3 or REQ-2026-D4E5F6" required>
+                    </div>
+
+                    <div class="modal-group" style="margin-top: 0.75rem;">
+                        <label for="deliverModelFile">Upload 3D Model / Deliverable File (Private Server Storage)</label>
+                        <input type="file" id="deliverModelFile"
+                            accept=".glb,.gltf,.fbx,.obj,.usdz,.stl,.dae,.blend,.unitypackage,.zip,.rar,.7z,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.pdf">
+                        <small style="color:#64748b;display:block;margin-top:4px;">Supports GLB, GLTF, FBX, OBJ, USDZ, STL, UnityPackage, ZIP, images, video, or PDF (max 100 MB).</small>
+                    </div>
+
+                    <div class="modal-group" style="margin-top: 0.75rem;">
+                        <label for="deliverExternalUrl">Or External Download Link (Optional)</label>
+                        <input type="url" id="deliverExternalUrl" placeholder="https://...">
+                    </div>
+
+                    <div class="modal-group" style="margin-top: 0.75rem;">
+                        <label for="deliverNote">Delivery Message / Setup Notes for Customer</label>
+                        <textarea id="deliverNote" rows="3"
+                            placeholder="e.g. Packaged GLB + Unity prefab with PBR textures included..."
+                            style="width:100%;padding:0.65rem;border:1px solid var(--border-light);border-radius:8px;font-family:inherit;"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="closeModal('deliverModelModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="deliverModelSubmitBtn">
+                        <i class="fa-solid fa-upload"></i> Upload &amp; Deliver
                     </button>
                 </div>
             </form>
@@ -571,7 +743,8 @@
             <button class="close-drawer-btn" onclick="toggleAiChatDrawer()"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-drawer-messages" id="chatMessages">
-            <div class="message assistant">Hello Niraj! I am your Aether 3D assistant. How can I help you explore your company's AR/VR models today?</div>
+            <div class="message assistant">Hello Niraj! I am your Aether 3D assistant. How can I help you explore your
+                company's AR/VR models today?</div>
         </div>
         <form class="chat-drawer-input-area" id="chatForm" onsubmit="handleSendMessage(event)">
             <input type="text" id="chatInput" placeholder="Ask AI about 3D AR/VR models..." autocomplete="off" required>
@@ -580,6 +753,7 @@
     </div>
 
     <!-- Include External Script File -->
-    <script src="Admin.js?v=3"></script>
+    <script src="Admin.js?v=6"></script>
 </body>
+
 </html>

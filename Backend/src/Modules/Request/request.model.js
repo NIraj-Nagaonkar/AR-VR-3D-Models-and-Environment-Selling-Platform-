@@ -49,6 +49,23 @@ const requestSchema = new mongoose.Schema(
       type: Number,
       min: 0,
     },
+    requestCode: {
+      type: String,
+      default: "",
+    },
+    orderId: {
+      type: String,
+      default: "",
+    },
+    delivery: {
+      fileId: { type: String, default: "" },
+      fileName: { type: String, default: "" },
+      fileSize: { type: Number, default: 0 },
+      mimeType: { type: String, default: "" },
+      externalUrl: { type: String, default: "" },
+      note: { type: String, default: "" },
+      deliveredAt: { type: Date },
+    },
   },
   { timestamps: true }
 );
