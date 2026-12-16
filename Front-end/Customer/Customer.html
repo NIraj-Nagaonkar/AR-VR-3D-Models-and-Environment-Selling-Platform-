@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,34 +8,39 @@
     <!-- Link to external CSS file -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="../shared/tokens.css">
-    <link rel="stylesheet" href="Customer.css">
+    <link rel="stylesheet" href="Customer.css?v=4">
+    <link rel="prefetch" href="/Customer/Orders.html">
     <!-- JS as ES module so imports work -->
-    <script type="module" src="Customer.js"></script>
+    <script type="module" src="Customer.js?v=3"></script>
 </head>
+
 <body>
 
     <!-- Header Navigation -->
     <header>
         <div class="nav-container">
             <div class="logo">Aether3D</div>
-            
+
             <!-- Mobile Menu Button -->
-            <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Navigation"><i class="fa-solid fa-bars"></i></button>
+            <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Navigation"><i
+                    class="fa-solid fa-bars"></i></button>
 
             <nav class="nav-links" id="nav-links">
                 <a href="#work">Work</a>
                 <a href="#models-2d">2D Models</a>
                 <a href="#models-3d">3D Models</a>
-                <a href="#request-model">Request A Model</a>
-                <a href="/orders">Orders</a>
                 <a href="#environment">Environment</a>
-                <a href="/orders" class="mobile-only-link"><i class="fa-solid fa-receipt"></i> Orders &amp; Requests</a>
-                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
+                <a href="/Customer/Orders.html" data-smooth-nav>Orders</a>
+                <a href="/Customer/Orders.html" data-smooth-nav class="mobile-only-link"><i
+                        class="fa-solid fa-receipt"></i> Orders &amp; Requests</a>
+                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i
+                        class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
             </nav>
             <div class="nav-actions">
                 <!-- Account Profile Menu -->
                 <div class="user-account-menu" id="userAccountMenu">
-                    <button type="button" class="account-menu-btn" id="accountMenuBtn" aria-haspopup="true" aria-expanded="false" title="Account & Profile">
+                    <button type="button" class="account-menu-btn" id="accountMenuBtn" aria-haspopup="true"
+                        aria-expanded="false" title="Account & Profile">
                         <div class="user-avatar-badge" id="nav-user-initial">C</div>
                         <span class="nav-user-name" id="nav-user-name">Account</span>
                         <i class="fa-solid fa-chevron-down account-caret"></i>
@@ -42,59 +48,35 @@
 
                     <div class="account-dropdown-card" id="accountDropdownCard">
                         <div class="account-card-header">
-                            <div class="card-avatar-lg" id="cardUserInitial">C</div>
                             <div class="card-user-info">
                                 <h4 id="cardUserName">Customer</h4>
                                 <span class="card-user-email" id="cardUserEmail">customer@ather3d.com</span>
-                                <span class="card-user-role-badge" id="cardUserRole"><i class="fa-solid fa-circle-check"></i> Customer Account</span>
+                                <span class="card-user-role-badge" id="cardUserRole">Customer Account</span>
                             </div>
                         </div>
 
                         <div class="dropdown-divider"></div>
 
                         <div class="dropdown-menu-links">
-                            <a href="/orders" class="dropdown-item" id="accountMenuOrders">
-                                <i class="fa-solid fa-receipt"></i>
-                                <div class="item-text">
-                                    <strong>Orders &amp; Requests</strong>
-                                    <span>Order IDs &amp; request history</span>
-                                </div>
-                            </a>
-                            <a href="#my-requests" class="dropdown-item" id="accountMenuMyRequests">
-                                <i class="fa-solid fa-layer-group"></i>
-                                <div class="item-text">
-                                    <strong>My Requests</strong>
-                                    <span>Quick status preview</span>
-                                </div>
-                            </a>
-                            <a href="#request-model" class="dropdown-item" id="accountMenuNewRequest">
-                                <i class="fa-solid fa-plus-circle"></i>
-                                <div class="item-text">
-                                    <strong>Request A Model</strong>
-                                    <span>Send blueprints or CAD files</span>
-                                </div>
-                            </a>
-                            <a href="/Admin/Admin.html" class="dropdown-item admin-only-item" id="accountMenuAdminLink" style="display: none;">
-                                <i class="fa-solid fa-shield-halved"></i>
-                                <div class="item-text">
-                                    <strong>Admin Panel</strong>
-                                    <span>Switch to Administrator</span>
-                                </div>
-                            </a>
+                            <a href="/Customer/Orders.html" data-smooth-nav class="dropdown-item"
+                                id="accountMenuOrders">Orders &amp; Requests</a>
+                            <a href="#request-model" class="dropdown-item" id="accountMenuNewRequest">Request A
+                                Model</a>
+                            <a href="/Admin/Admin.html" class="dropdown-item admin-only-item" id="accountMenuAdminLink"
+                                style="display: none;">Admin Panel</a>
                         </div>
 
                         <div class="dropdown-divider"></div>
 
                         <div class="dropdown-footer">
-                            <button type="button" class="btn-dropdown-logout" data-action="logout">
-                                <i class="fa-solid fa-right-from-bracket"></i>
-                                <span>Sign Out</span>
-                            </button>
+                            <button type="button" class="btn-dropdown-logout" data-action="logout">Sign Out</button>
                         </div>
                     </div>
                 </div>
 
-                <button class="btn btn-request-cta" onclick="document.getElementById('request-model')?.scrollIntoView({behavior: 'smooth'})">Request 3D</button>
+                <button class="btn btn-request-cta"
+                    onclick="document.getElementById('request-model')?.scrollIntoView({behavior: 'smooth'})">Request
+                    3D</button>
             </div>
         </div>
     </header>
@@ -102,7 +84,8 @@
     <!-- Hero Section (Highlights) -->
     <section class="hero">
         <h1>Building 3D AR/VR Models and Environments For The Future</h1>
-        <p>Harnessing the power of AI, cloud, and sustainable technology to deliver real-world impact and drive global innovation 3D Models.</p>
+        <p>Harnessing the power of AI, cloud, and sustainable technology to deliver real-world impact and drive global
+            innovation 3D Models.</p>
         <button type="button" class="btn hero-btn" id="discoverSolutionsBtn">Discover Our Solutions</button>
     </section>
 
@@ -114,7 +97,8 @@
                 <img src="../../Assets/Model_1.PNG" alt="Engineering Graphics Design 3D Model">
                 <div class="card-content">
                     <h3>Reshape Your Future with AR/VR</h3>
-                    <p>Building immersive Engineering Graphics Design to visualize and understand complex 3D assemblies.</p>
+                    <p>Building immersive Engineering Graphics Design to visualize and understand complex 3D assemblies.
+                    </p>
                     <a href="#request-model" class="card-link">Request Custom Model &rarr;</a>
                 </div>
             </div>
@@ -174,17 +158,21 @@
     <!-- Request a Custom AR/VR Model (Already has id="request-model") -->
     <section class="section bg-white" id="request-model">
         <h2 class="section-title">Request a Custom AR/VR Model</h2>
-        
+
         <div class="request-layout">
             <!-- Left Side: Information -->
             <div class="request-info">
                 <h3>Bring Your Blueprints to Reality</h3>
-                <p>Upload your architectural designs, product CAD files, or 2D blueprints, and our team will build a fully interactive, immersive AR/VR experience tailored precisely to your vision.</p>
-                
+                <p>Upload your architectural designs, product CAD files, or 2D blueprints, and our team will build a
+                    fully interactive, immersive AR/VR experience tailored precisely to your vision.</p>
+
                 <ul class="request-features">
-                    <li><strong>Upload Your Blueprints:</strong> Securely send us your PDFs, CAD files, or 3D reference assets.</li>
-                    <li><strong>Custom Specifications:</strong> Define the interactive elements, physics, textures, and lighting you need.</li>
-                    <li><strong>Multi-Platform Delivery:</strong> Models optimized for Meta Quest, Apple Vision Pro, WebXR, or Mobile AR.</li>
+                    <li><strong>Upload Your Blueprints:</strong> Securely send us your PDFs, CAD files, or 3D reference
+                        assets.</li>
+                    <li><strong>Custom Specifications:</strong> Define the interactive elements, physics, textures, and
+                        lighting you need.</li>
+                    <li><strong>Multi-Platform Delivery:</strong> Models optimized for Meta Quest, Apple Vision Pro,
+                        WebXR, or Mobile AR.</li>
                 </ul>
             </div>
 
@@ -195,7 +183,7 @@
                         <label for="fullName">Full Name / Company Name</label>
                         <input type="text" id="fullName" placeholder="Enter your name or company" required>
                     </div>
-                    
+
                     <div class="input-group">
                         <label for="workEmail">Work Email</label>
                         <input type="email" id="workEmail" placeholder="name@gmail.com" required>
@@ -212,10 +200,12 @@
                             <option value="other">Multiple / Unsure</option>
                         </select>
                     </div>
-                    
+
                     <div class="input-group">
                         <label for="specifications">Model Specifications & Details</label>
-                        <textarea id="specifications" rows="4" placeholder="Describe the scale, interactions, textures, animations, and any specific functionality required..." required></textarea>
+                        <textarea id="specifications" rows="4"
+                            placeholder="Describe the scale, interactions, textures, animations, and any specific functionality required..."
+                            required></textarea>
                     </div>
 
                     <div class="input-group">
@@ -223,7 +213,7 @@
                         <input type="file" id="blueprintFile" accept=".pdf,.dwg,.obj,.fbx,.png,.jpg,.zip" required>
                         <small class="file-hint">Accepted formats: PDF, DWG, OBJ, FBX, ZIP (Max 50MB)</small>
                     </div>
-                    
+
                     <button type="submit" class="btn submit-btn">Submit Request</button>
                 </form>
             </div>
@@ -233,24 +223,15 @@
     <!-- Environment Section (Added id="environment") -->
     <section class="section" id="environment">
         <h2 class="section-title">Environment</h2>
-        <p style="color: var(--text-muted); font-size: 16px;">Explore our optimized virtual environments designed for seamless multi-platform XR integration.</p>
+        <p style="color: var(--text-muted); font-size: 16px;">Explore our optimized virtual environments designed for
+            seamless multi-platform XR integration.</p>
     </section>
 
     <!-- About Us Section (Added id="about") -->
     <section class="section bg-white" id="about">
         <h2 class="section-title">About Us</h2>
-        <p style="color: var(--text-muted); font-size: 16px;">Aether3D is pioneering the future of immersive spatial computing, bridging the gap between complex engineering blueprints and interactive virtual realities.</p>
-    </section>
-
-    <!-- My Requests Section -->
-    <section class="section my-requests-section" id="my-requests">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:32px;">
-            <h2 class="section-title" style="margin-bottom:0;">My Requests</h2>
-            <a href="/orders" class="btn-orders-link">
-                <i class="fa-solid fa-receipt"></i> View Full Order &amp; Request History &rarr;
-            </a>
-        </div>
-        <div id="my-requests-list"></div>
+        <p style="color: var(--text-muted); font-size: 16px;">Aether3D is pioneering the future of immersive spatial
+            computing, bridging the gap between complex engineering blueprints and interactive virtual realities.</p>
     </section>
 
     <!-- Toast container (used by toast.js) -->
@@ -267,7 +248,7 @@
                     <li><a href="#models-3d">3D Models</a></li>
                     <li><a href="#environment">Environments</a></li>
                     <li><a href="#request-model">Request a Model</a></li>
-                    <li><a href="/orders">Order &amp; Request History</a></li>
+                    <li><a href="/Customer/Orders.html" data-smooth-nav>Order &amp; Request History</a></li>
                 </ul>
             </div>
             <div class="footer-column">
@@ -305,4 +286,5 @@
     </footer>
 
 </body>
+
 </html>

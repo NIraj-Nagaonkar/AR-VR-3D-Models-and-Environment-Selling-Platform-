@@ -1,36 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Aether3D — Order &amp; Request History</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="../shared/tokens.css">
-    <link rel="stylesheet" href="Customer.css">
-    <link rel="stylesheet" href="Orders.css">
-    <script type="module" src="Orders.js"></script>
+    <link rel="stylesheet" href="Customer.css?v=4">
+    <link rel="stylesheet" href="Orders.css?v=2">
+    <link rel="prefetch" href="/Customer/Customer.html">
+    <script type="module" src="Orders.js?v=2"></script>
 </head>
+
 <body>
 
     <!-- Header Navigation -->
     <header>
         <div class="nav-container">
-            <a href="/Customer/Customer.html" class="logo" style="text-decoration:none;">Aether3D</a>
+            <a href="/Customer/Customer.html" data-smooth-nav class="logo" style="text-decoration:none;">Aether3D</a>
 
-            <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Navigation"><i class="fa-solid fa-bars"></i></button>
+            <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Navigation"><i
+                    class="fa-solid fa-bars"></i></button>
 
             <nav class="nav-links" id="nav-links">
-                <a href="/Customer/Customer.html#work">Work</a>
-                <a href="/Customer/Customer.html#models-2d">2D Models</a>
-                <a href="/Customer/Customer.html#models-3d">3D Models</a>
-                <a href="/Customer/Customer.html#request-model">Request A Model</a>
-                <a href="/orders" class="active-nav-link">Orders</a>
-                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
+                <a href="/Customer/Customer.html#work" data-smooth-nav>Work</a>
+                <a href="/Customer/Customer.html#models-2d" data-smooth-nav>2D Models</a>
+                <a href="/Customer/Customer.html#models-3d" data-smooth-nav>3D Models</a>
+                <a href="/Customer/Customer.html#environment" data-smooth-nav>Environment</a>
+                <a href="/Customer/Orders.html" class="active-nav-link">Orders</a>
+                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i
+                        class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
             </nav>
 
             <div class="nav-actions">
                 <div class="user-account-menu" id="userAccountMenu">
-                    <button type="button" class="account-menu-btn" id="accountMenuBtn" aria-haspopup="true" aria-expanded="false" title="Account & Profile">
+                    <button type="button" class="account-menu-btn" id="accountMenuBtn" aria-haspopup="true"
+                        aria-expanded="false" title="Account & Profile">
                         <div class="user-avatar-badge" id="nav-user-initial">C</div>
                         <span class="nav-user-name" id="nav-user-name">Account</span>
                         <i class="fa-solid fa-chevron-down account-caret"></i>
@@ -38,48 +44,29 @@
 
                     <div class="account-dropdown-card" id="accountDropdownCard">
                         <div class="account-card-header">
-                            <div class="card-avatar-lg" id="cardUserInitial">C</div>
                             <div class="card-user-info">
                                 <h4 id="cardUserName">Customer</h4>
                                 <span class="card-user-email" id="cardUserEmail">customer@ather3d.com</span>
-                                <span class="card-user-role-badge" id="cardUserRole"><i class="fa-solid fa-circle-check"></i> Customer Account</span>
+                                <span class="card-user-role-badge" id="cardUserRole">Customer Account</span>
                             </div>
                         </div>
                         <div class="dropdown-divider"></div>
                         <div class="dropdown-menu-links">
-                            <a href="/orders" class="dropdown-item">
-                                <i class="fa-solid fa-receipt"></i>
-                                <div class="item-text">
-                                    <strong>Orders &amp; Requests</strong>
-                                    <span>Order IDs &amp; request history</span>
-                                </div>
-                            </a>
-                            <a href="/Customer/Customer.html#request-model" class="dropdown-item">
-                                <i class="fa-solid fa-plus-circle"></i>
-                                <div class="item-text">
-                                    <strong>Request A Model</strong>
-                                    <span>Send blueprints or CAD files</span>
-                                </div>
-                            </a>
-                            <a href="/Admin/Admin.html" class="dropdown-item admin-only-item" id="accountMenuAdminLink" style="display: none;">
-                                <i class="fa-solid fa-shield-halved"></i>
-                                <div class="item-text">
-                                    <strong>Admin Panel</strong>
-                                    <span>Switch to Administrator</span>
-                                </div>
-                            </a>
+                            <a href="/Customer/Orders.html" class="dropdown-item">Orders &amp; Requests</a>
+                            <a href="/Customer/Customer.html#request-model" data-smooth-nav
+                                class="dropdown-item">Request A Model</a>
+                            <a href="/Admin/Admin.html" class="dropdown-item admin-only-item" id="accountMenuAdminLink"
+                                style="display: none;">Admin Panel</a>
                         </div>
                         <div class="dropdown-divider"></div>
                         <div class="dropdown-footer">
-                            <button type="button" class="btn-dropdown-logout" data-action="logout">
-                                <i class="fa-solid fa-right-from-bracket"></i>
-                                <span>Sign Out</span>
-                            </button>
+                            <button type="button" class="btn-dropdown-logout" data-action="logout">Sign Out</button>
                         </div>
                     </div>
                 </div>
 
-                <a href="/Customer/Customer.html#request-model" class="btn btn-request-cta" style="text-decoration:none;">Request 3D</a>
+                <a href="/Customer/Customer.html#request-model" class="btn btn-request-cta"
+                    style="text-decoration:none;">Request 3D</a>
             </div>
         </div>
     </header>
@@ -90,7 +77,8 @@
             <div>
                 <span class="orders-kicker"><i class="fa-solid fa-receipt"></i> Customer History</span>
                 <h1>Order &amp; Request History</h1>
-                <p>Track all catalog model orders, custom AR/VR requests, unique Order IDs, and live fulfillment updates.</p>
+                <p>Track all catalog model orders, custom AR/VR requests, unique Order IDs, and live fulfillment
+                    updates.</p>
             </div>
             <div class="orders-hero-actions">
                 <button type="button" class="btn-orders-outline" id="refreshHistoryBtn">
@@ -140,7 +128,8 @@
                 <div class="orders-filters">
                     <div class="orders-search-box">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" id="historySearchInput" placeholder="Search Order ID (ORD-...), Request ID, title, or platform...">
+                        <input type="text" id="historySearchInput"
+                            placeholder="Search Order ID (ORD-...), Request ID, title, or platform...">
                     </div>
                     <select id="historyStatusFilter" class="orders-select" aria-label="Filter by status">
                         <option value="all">All Statuses</option>
@@ -183,9 +172,11 @@
     <footer>
         <div class="footer-bottom" style="max-width:1200px;margin:0 auto;">
             <p>&copy; 2026 Aether3D. All rights reserved.</p>
-            <p><a href="/Customer/Customer.html" style="color:#94a3b8;text-decoration:none;">Back to Customer Portal</a></p>
+            <p><a href="/Customer/Customer.html" style="color:#94a3b8;text-decoration:none;">Back to Customer Portal</a>
+            </p>
         </div>
     </footer>
 
 </body>
+
 </html>

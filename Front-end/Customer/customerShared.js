@@ -4,6 +4,11 @@
 import { getToken, getUser, logout } from '../shared/auth.js';
 import { showToast } from '../shared/ui/toast.js';
 
+export function getOrdersCacheKey() {
+  const u = getUser();
+  return `ather_orders_cache_${u?._id || u?.email || 'anon'}`;
+}
+
 export function escapeHtml(str) {
   if (!str) return '';
   return String(str)
@@ -66,7 +71,7 @@ export function initCustomerNav() {
   if (cardUserName) cardUserName.textContent = userName;
   if (cardUserEmail) cardUserEmail.textContent = userEmail || 'Active Session';
   if (cardUserRole) {
-    cardUserRole.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${escapeHtml(userRole)}`;
+    cardUserRole.textContent = userRole;
   }
 
   if (u?.role === 'admin' && adminLink) {
@@ -110,6 +115,27 @@ export function initCustomerNav() {
       logout();
     });
   });
+
+  // Smooth cross-page navigation between Customer & Orders pages
+  window.addEventListener('pageshow', () => {
+    document.body.classList.remove('page-leaving');
+  });
+
+  const hasCrossDocVT = 'onpagereveal' in window && typeof CSS !== 'undefined' && CSS.supports?.('view-transition-name', 'customer-header');
+  if (!hasCrossDocVT) {
+    document.querySelectorAll('a[data-smooth-nav]').forEach(link => {
+      link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        const href = link.getAttribute('href');
+        if (!href || href.startsWith('#')) return;
+        const targetUrl = new URL(href, window.location.href);
+        if (targetUrl.pathname === window.location.pathname && targetUrl.hash) return;
+        e.preventDefault();
+        document.body.classList.add('page-leaving');
+        setTimeout(() => { window.location.href = href; }, 165);
+      });
+    });
+  }
 }
 
 export function safeExternalUrl(url) {

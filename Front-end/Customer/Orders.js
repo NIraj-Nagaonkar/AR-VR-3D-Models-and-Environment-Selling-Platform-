@@ -5,7 +5,7 @@
 import { requireLogin } from '../shared/guard.js';
 import { api, ApiError } from '../shared/api.js';
 import { showToast } from '../shared/ui/toast.js';
-import { escapeHtml, STATUS_BADGE, initCustomerNav, renderDeliveryBoxHtml, bindDeliveryDownloadHandlers } from './customerShared.js';
+import { escapeHtml, STATUS_BADGE, initCustomerNav, getOrdersCacheKey, renderDeliveryBoxHtml, bindDeliveryDownloadHandlers } from './customerShared.js';
 
 requireLogin();
 initCustomerNav();
@@ -208,8 +208,23 @@ function renderRequestList(requests) {
 async function loadHistory() {
   const orderList = document.getElementById('order-history-list');
   const reqList = document.getElementById('request-history-list');
-  if (orderList) orderList.innerHTML = `<div class="spinner-wrap"><i class="fa-solid fa-spinner fa-spin"></i> Loading order history...</div>`;
-  if (reqList) reqList.innerHTML = `<div class="spinner-wrap"><i class="fa-solid fa-spinner fa-spin"></i> Loading request history...</div>`;
+
+  let renderedCache = false;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(getOrdersCacheKey()) || 'null');
+    if (cached && (Array.isArray(cached.orders) || Array.isArray(cached.requests))) {
+      allOrders = cached.orders || [];
+      allRequests = cached.requests || [];
+      updateStats();
+      renderFiltered();
+      renderedCache = true;
+    }
+  } catch { /* ignore cache parse error */ }
+
+  if (!renderedCache) {
+    if (orderList) orderList.innerHTML = `<div class="spinner-wrap"><i class="fa-solid fa-spinner fa-spin"></i> Loading order history...</div>`;
+    if (reqList) reqList.innerHTML = `<div class="spinner-wrap"><i class="fa-solid fa-spinner fa-spin"></i> Loading request history...</div>`;
+  }
 
   try {
     const [ordData, reqData] = await Promise.all([
@@ -220,12 +235,18 @@ async function loadHistory() {
     allOrders = ordData.success && Array.isArray(ordData.orders) ? ordData.orders : [];
     allRequests = reqData.success && Array.isArray(reqData.requests) ? reqData.requests : [];
 
+    try {
+      sessionStorage.setItem(getOrdersCacheKey(), JSON.stringify({ orders: allOrders, requests: allRequests }));
+    } catch { /* ignore storage quota */ }
+
     updateStats();
     renderFiltered();
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return;
-    if (orderList) orderList.innerHTML = `<p class="empty-msg error">Could not load order history.</p>`;
-    if (reqList) reqList.innerHTML = `<p class="empty-msg error">Could not load request history.</p>`;
+    if (!renderedCache) {
+      if (orderList) orderList.innerHTML = `<p class="empty-msg error">Could not load order history.</p>`;
+      if (reqList) reqList.innerHTML = `<p class="empty-msg error">Could not load request history.</p>`;
+    }
   }
 }
 

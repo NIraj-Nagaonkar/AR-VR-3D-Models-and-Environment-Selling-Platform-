@@ -10,7 +10,7 @@
     <!-- Include FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Link External Stylesheet (Sky Blue & White Theme) -->
-    <link rel="stylesheet" href="Admin.css?v=skyblue3">
+    <link rel="stylesheet" href="Admin.css?v=skyblue4">
 </head>
 
 <body>
@@ -206,14 +206,15 @@
             <div class="queue-section-header">
                 <div>
                     <h2>Requests &amp; Orders Operations</h2>
-                    <p>Review incoming requests, track generated Order IDs, and deliver private 3D models directly to customers.</p>
+                    <p>Review incoming requests, track generated Order IDs, and deliver private 3D models directly to
+                        customers.</p>
                 </div>
                 <div class="queue-header-actions">
                     <button type="button" class="btn btn-primary btn-sm" onclick="openDeliverModelModal()">
-                        <i class="fa-solid fa-upload"></i> Deliver by ID
+                        Deliver by ID
                     </button>
                     <button type="button" class="btn btn-refresh btn-sm" onclick="refreshOpsHub()" title="Refresh Data">
-                        <i class="fa-solid fa-rotate-right"></i> Refresh
+                        Refresh
                     </button>
                 </div>
             </div>
@@ -232,7 +233,8 @@
                     <span class="ops-kpi-label">Awaiting Delivery</span>
                     <span class="ops-kpi-value" id="kpiAwaitingDelivery">0</span>
                 </button>
-                <button type="button" class="ops-kpi-card ops-kpi-success" onclick="quickFilterOps('orders', 'Delivered')">
+                <button type="button" class="ops-kpi-card ops-kpi-success"
+                    onclick="quickFilterOps('orders', 'Delivered')">
                     <span class="ops-kpi-label">Delivered Models</span>
                     <span class="ops-kpi-value" id="kpiDeliveredModels">0</span>
                 </button>
@@ -241,19 +243,21 @@
             <!-- View Tabs + Live Search & Status Chips -->
             <div class="ops-toolbar">
                 <div class="ops-tabs" role="tablist">
-                    <button type="button" class="ops-tab active" id="opsTabRequests" onclick="switchAdminOpsTab('requests')">
-                        <i class="fa-solid fa-list-check"></i> Incoming Requests
+                    <button type="button" class="ops-tab active" id="opsTabRequests"
+                        onclick="switchAdminOpsTab('requests')">
+                        Incoming Requests
                         <span class="ops-tab-badge" id="queueCounter">0</span>
                     </button>
                     <button type="button" class="ops-tab" id="opsTabOrders" onclick="switchAdminOpsTab('orders')">
-                        <i class="fa-solid fa-box"></i> Customer Orders &amp; Delivery
+                        Customer Orders &amp; Delivery
                         <span class="ops-tab-badge" id="adminOrdersCounter">0</span>
                     </button>
                 </div>
 
                 <div class="ops-search-wrap">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="opsSearchInput" placeholder="Search REQ / ORD ID, client name, email, or item..."
+                    <input type="text" id="opsSearchInput"
+                        placeholder="Search REQ / ORD ID, client, email, or item..."
                         oninput="onOpsSearchInput(this.value)">
                 </div>
             </div>
@@ -271,10 +275,10 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Client</th>
-                                <th>Request Summary &amp; File</th>
+                                <th>Details &amp; Platform</th>
                                 <th>Submitted</th>
                                 <th>Status</th>
-                                <th>Actions</th>
+                                <th class="col-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="queueTableBody">
@@ -298,12 +302,12 @@
                     <table class="queue-table queue-table-compact">
                         <thead>
                             <tr>
-                                <th>Order / Request ID</th>
+                                <th>ID</th>
                                 <th>Customer</th>
                                 <th>Model / Item</th>
                                 <th>Amount</th>
                                 <th>Status &amp; Asset</th>
-                                <th>Actions</th>
+                                <th class="col-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="adminOrdersTableBody">
@@ -703,14 +707,17 @@
 
                     <div class="modal-group">
                         <label for="deliverTargetId">Target Order ID or Request ID</label>
-                        <input type="text" id="deliverTargetId" placeholder="e.g. ORD-2026-A1B2C3 or REQ-2026-D4E5F6" required>
+                        <input type="text" id="deliverTargetId" placeholder="e.g. ORD-2026-A1B2C3 or REQ-2026-D4E5F6"
+                            required>
                     </div>
 
                     <div class="modal-group" style="margin-top: 0.75rem;">
-                        <label for="deliverModelFile">Upload 3D Model / Deliverable File (Private Server Storage)</label>
+                        <label for="deliverModelFile">Upload 3D Model / Deliverable File (Private Server
+                            Storage)</label>
                         <input type="file" id="deliverModelFile"
                             accept=".glb,.gltf,.fbx,.obj,.usdz,.stl,.dae,.blend,.unitypackage,.zip,.rar,.7z,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.pdf">
-                        <small style="color:#64748b;display:block;margin-top:4px;">Supports GLB, GLTF, FBX, OBJ, USDZ, STL, UnityPackage, ZIP, images, video, or PDF (max 100 MB).</small>
+                        <small style="color:#64748b;display:block;margin-top:4px;">Supports GLB, GLTF, FBX, OBJ, USDZ,
+                            STL, UnityPackage, ZIP, images, video, or PDF (max 100 MB).</small>
                     </div>
 
                     <div class="modal-group" style="margin-top: 0.75rem;">
@@ -753,7 +760,7 @@
     </div>
 
     <!-- Include External Script File -->
-    <script src="Admin.js?v=6"></script>
+    <script src="Admin.js?v=7"></script>
 </body>
 
 </html>

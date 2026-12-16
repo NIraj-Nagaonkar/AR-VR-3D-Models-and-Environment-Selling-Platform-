@@ -2,9 +2,11 @@
    CSS Variables for Easy Theming
    ========================================= */
 :root {
-    --primary-color: #2563eb; /* Vibrant Blue */
+    --primary-color: #2563eb;
+    /* Vibrant Blue */
     --primary-hover: #1d4ed8;
-    --secondary-color: #0f172a; /* Deep Navy/Slate */
+    --secondary-color: #0f172a;
+    /* Deep Navy/Slate */
     --text-main: #334155;
     --text-muted: #64748b;
     --bg-main: #f8fafc;
@@ -16,8 +18,13 @@
 /* =========================================
    Base Reset
    ========================================= */
+@view-transition {
+    navigation: auto;
+}
+
 html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
 }
 
 
@@ -33,6 +40,37 @@ body {
     background-color: var(--bg-main);
     line-height: 1.7;
     -webkit-font-smoothing: antialiased;
+}
+
+body > :not(header) {
+    transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.page-leaving > :not(header) {
+    opacity: 0;
+    transform: translateY(6px);
+}
+
+.orders-hero,
+.orders-main {
+    animation: pageSectionEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pageSectionEnter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 a {
@@ -53,6 +91,7 @@ header {
     position: sticky;
     top: 0;
     z-index: 1000;
+    view-transition-name: customer-header;
 }
 
 .nav-container {
@@ -123,36 +162,32 @@ header {
 .account-menu-btn {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     background: #ffffff;
-    border: 1.5px solid #bae6fd;
-    padding: 5px 14px 5px 6px;
-    border-radius: 28px;
+    border: 1px solid #e2e8f0;
+    padding: 5px 10px 5px 6px;
+    border-radius: 8px;
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.08);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .account-menu-btn:hover,
 .account-menu-btn:focus-visible {
-    border-color: #0284c7;
-    background: #f0f9ff;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.15);
-    transform: translateY(-1px);
+    border-color: #cbd5e1;
+    background: #f8fafc;
 }
 
 .user-avatar-badge {
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 700;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 5px rgba(2, 132, 199, 0.25);
     flex-shrink: 0;
 }
 
@@ -179,17 +214,17 @@ header {
 /* Dropdown Card */
 .account-dropdown-card {
     position: absolute;
-    top: calc(100% + 10px);
+    top: calc(100% + 8px);
     right: 0;
-    width: 290px;
+    width: 224px;
     background: #ffffff;
-    border: 1.5px solid #e0f2fe;
-    border-radius: 16px;
-    box-shadow: 0 16px 36px -4px rgba(2, 132, 199, 0.18), 0 6px 14px rgba(0, 0, 0, 0.04);
-    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    padding: 8px;
     display: none;
     z-index: 1020;
-    animation: accountDropFade 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: accountDropFade 0.16s ease;
 }
 
 .account-dropdown-card.open {
@@ -199,45 +234,29 @@ header {
 @keyframes accountDropFade {
     from {
         opacity: 0;
-        transform: translateY(-8px) scale(0.97);
+        transform: translateY(-4px);
     }
+
     to {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: translateY(0);
     }
 }
 
 .account-card-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.card-avatar-lg {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
-    color: #ffffff;
-    font-size: 18px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
-    flex-shrink: 0;
+    padding: 6px 8px;
 }
 
 .card-user-info {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
 }
 
 .card-user-info h4 {
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 13.5px;
+    font-weight: 600;
     color: #0f172a;
     margin: 0;
     white-space: nowrap;
@@ -254,70 +273,39 @@ header {
 }
 
 .card-user-role-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 10.5px;
-    font-weight: 600;
-    color: #0369a1;
-    background: #e0f2fe;
-    padding: 2px 7px;
-    border-radius: 12px;
-    width: fit-content;
-    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #94a3b8;
+    margin-top: 2px;
 }
 
 .dropdown-divider {
     height: 1px;
     background: #f1f5f9;
-    margin: 12px 0;
+    margin: 6px 0;
 }
 
 .dropdown-menu-links {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
 }
 
 .dropdown-item {
     display: flex;
     align-items: center;
-    gap: 12px;
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: 6px;
     text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
     color: #334155;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .dropdown-item:hover {
-    background: #f0f9ff;
-    color: #0284c7;
-    transform: translateX(2px);
-}
-
-.dropdown-item i {
-    font-size: 15px;
-    color: #0284c7;
-    width: 22px;
-    text-align: center;
-    flex-shrink: 0;
-}
-
-.dropdown-item .item-text {
-    display: flex;
-    flex-direction: column;
-}
-
-.dropdown-item .item-text strong {
-    font-size: 13px;
-    font-weight: 600;
-    color: #1e293b;
-}
-
-.dropdown-item .item-text span {
-    font-size: 11px;
-    color: #64748b;
+    background: #f1f5f9;
+    color: #0f172a;
 }
 
 .dropdown-footer {
@@ -326,23 +314,20 @@ header {
 
 .btn-dropdown-logout {
     width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 9px 12px;
-    background: #fef2f2;
-    border: 1px solid #fee2e2;
-    border-radius: 8px;
+    text-align: left;
+    padding: 8px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
     color: #dc2626;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease;
 }
 
 .btn-dropdown-logout:hover {
-    background: #fee2e2;
+    background: #fef2f2;
     color: #b91c1c;
 }
 
@@ -591,7 +576,7 @@ header {
     background: var(--bg-white);
     padding: 40px;
     border-radius: var(--border-radius);
-    box-shadow: 0 15px 35px rgba(0,0,0,0.06);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.06);
     border: 1px solid #e2e8f0;
 }
 
@@ -607,7 +592,7 @@ header {
     color: var(--secondary-color);
 }
 
-.input-group input, 
+.input-group input,
 .input-group select,
 .input-group textarea {
     width: 100%;
@@ -619,7 +604,7 @@ header {
     background-color: #f8fafc;
 }
 
-.input-group input:focus, 
+.input-group input:focus,
 .input-group select:focus,
 .input-group textarea:focus {
     outline: none;
@@ -738,9 +723,9 @@ footer {
     .nav-container {
         position: relative;
     }
-    
+
     .nav-links {
-        display: none; 
+        display: none;
         flex-direction: column;
         width: 100%;
         background-color: var(--bg-white);
@@ -749,7 +734,7 @@ footer {
         position: absolute;
         top: 70px;
         left: 0;
-        box-shadow: 0 10px 15px rgba(0,0,0,0.05);
+        box-shadow: 0 10px 15px rgba(0, 0, 0, 0.05);
     }
 
     .nav-links.active {
@@ -760,7 +745,7 @@ footer {
         padding: 15px 25px;
         border-bottom: 1px solid #f1f5f9;
     }
-    
+
     .nav-links a::after {
         display: none;
     }
@@ -796,7 +781,7 @@ footer {
     .hero h1 {
         font-size: 38px;
     }
-    
+
     .hero {
         padding: 100px 20px;
     }
@@ -822,11 +807,12 @@ footer {
     border-radius: 12px;
     padding: 20px 24px;
     margin-bottom: 16px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .06);
     transition: box-shadow .2s;
 }
+
 .req-card:hover {
-    box-shadow: 0 4px 16px rgba(0,0,0,.10);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .10);
 }
 
 .req-card-header {
@@ -854,12 +840,36 @@ footer {
     text-transform: uppercase;
     letter-spacing: .5px;
 }
-.badge-pending    { background: #fef9c3; color: #854d0e; }
-.badge-accepted   { background: #dcfce7; color: #166534; }
-.badge-inprogress { background: #dbeafe; color: #1e40af; }
-.badge-completed  { background: #ede9fe; color: #5b21b6; }
-.badge-delivered  { background: #d1fae5; color: #065f46; }
-.badge-rejected   { background: #fee2e2; color: #991b1b; }
+
+.badge-pending {
+    background: #fef9c3;
+    color: #854d0e;
+}
+
+.badge-accepted {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.badge-inprogress {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.badge-completed {
+    background: #ede9fe;
+    color: #5b21b6;
+}
+
+.badge-delivered {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.badge-rejected {
+    background: #fee2e2;
+    color: #991b1b;
+}
 
 .req-specs {
     color: #334155;
@@ -906,17 +916,20 @@ footer {
     color: #94a3b8;
     padding: 48px 20px;
 }
+
 .empty-state i {
     font-size: 48px;
     display: block;
     margin-bottom: 12px;
     color: #cbd5e1;
 }
+
 .empty-state p,
 .empty-msg {
     font-size: 15px;
     color: #94a3b8;
 }
+
 .empty-msg.error {
     color: #dc2626;
 }
@@ -941,9 +954,11 @@ footer {
     cursor: pointer;
     transition: opacity 0.2s;
 }
+
 .btn-order-card:hover {
     opacity: 0.9;
 }
+
 .btn-order-card:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -961,6 +976,7 @@ footer {
     font-weight: 600;
     text-decoration: none;
 }
+
 .btn-orders-link:hover {
     background: #0369a1;
 }

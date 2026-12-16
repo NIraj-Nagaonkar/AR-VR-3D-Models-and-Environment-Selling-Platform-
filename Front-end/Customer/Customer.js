@@ -8,7 +8,7 @@
 import { requireLogin } from '../shared/guard.js';
 import { api, ApiError } from '../shared/api.js';
 import { showToast } from '../shared/ui/toast.js';
-import { escapeHtml, STATUS_BADGE, initCustomerNav, renderDeliveryBoxHtml, bindDeliveryDownloadHandlers } from './customerShared.js';
+import { escapeHtml, initCustomerNav, getOrdersCacheKey } from './customerShared.js';
 
 // Guard — must be logged in to view this page
 requireLogin();
@@ -38,10 +38,9 @@ if (requestForm) {
       const data = await api.post('/requests', formData);
 
       if (data.success) {
-        showToast('Request submitted successfully! We will get back to you shortly.', 'success', 6000);
+        showToast('Request submitted successfully! Track it on the Orders page.', 'success', 6000);
         requestForm.reset();
-        // Refresh "My Requests" section
-        loadMyRequests();
+        prewarmOrdersCache();
       } else {
         showToast(data.message || 'Submission failed. Please try again.', 'error');
       }
@@ -56,60 +55,6 @@ if (requestForm) {
       submitBtn.textContent = originalText;
     }
   });
-}
-
-// ── My Requests section ─────────────────────────────────────────────
-async function loadMyRequests() {
-  const container = document.getElementById('my-requests-list');
-  if (!container) return;
-
-  container.innerHTML = `<div class="spinner-wrap"><i class="fa-solid fa-spinner fa-spin"></i> Loading your requests...</div>`;
-
-  try {
-    const data = await api.get('/requests/mine');
-
-    if (!data.success || !data.requests?.length) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <i class="fa-regular fa-folder-open"></i>
-          <p>You haven't submitted any requests yet.</p>
-        </div>`;
-      return;
-    }
-
-    container.innerHTML = data.requests.map(r => {
-      const badgeClass = STATUS_BADGE[r.status] || 'badge-pending';
-      const date       = r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—';
-      const reqCode    = escapeHtml(r.requestCode || (r._id ? `REQ-${r._id.slice(-6).toUpperCase()}` : 'REQ'));
-      const orderTag   = r.orderId ? `<span class="model-badge" style="margin-left:8px;">Order ID: ${escapeHtml(r.orderId)}</span>` : '';
-      const safePlatform = escapeHtml(r.targetPlatform || 'General');
-      const safeStatus   = escapeHtml(r.status || 'Pending');
-      const rawSpecs     = r.specifications || '';
-      const safeSpecs    = escapeHtml(rawSpecs.slice(0, 160) + (rawSpecs.length > 160 ? '…' : ''));
-      const note         = r.adminNote ? `<p class="req-note"><strong>Admin note:</strong> ${escapeHtml(r.adminNote)}</p>` : '';
-      const quote        = r.quotedPrice != null ? `<p class="req-quote"><strong>Quoted price:</strong> ₹${escapeHtml(r.quotedPrice.toLocaleString())}</p>` : '';
-      const deliveryHtml = renderDeliveryBoxHtml(r.delivery, r.orderId || r.requestCode || r._id);
-
-      return `
-        <div class="req-card">
-          <div class="req-card-header">
-            <div>
-              <span class="req-platform">${safePlatform}</span>
-              <span class="model-badge" style="margin-left:8px;">${reqCode}</span>${orderTag}
-            </div>
-            <span class="badge ${badgeClass}">${safeStatus}</span>
-          </div>
-          <p class="req-specs">${safeSpecs}</p>
-          ${note}${quote}${deliveryHtml}
-          <span class="req-date">Submitted ${escapeHtml(date)}</span>
-        </div>`;
-    }).join('');
-    bindDeliveryDownloadHandlers(container);
-
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return;
-    container.innerHTML = `<p class="empty-msg error">Could not load your requests. Please refresh.</p>`;
-  }
 }
 
 function safeMediaUrl(url, fallback = '../../Assets/Model_1.PNG') {
@@ -176,6 +121,7 @@ async function placeCatalogOrder(productId, btnEl) {
     if (data.success && data.order?.orderId) {
       showToast(`Order placed! Order ID: ${data.order.orderId}`, 'success', 6000);
       btnEl.textContent = 'Ordered ✓';
+      prewarmOrdersCache();
     } else {
       showToast(data.message || 'Could not place order.', 'error');
       btnEl.textContent = origText;
@@ -249,9 +195,21 @@ async function loadCatalogModels() {
   }
 }
 
+async function prewarmOrdersCache() {
+  try {
+    const [ordData, reqData] = await Promise.all([
+      api.get('/orders/mine'),
+      api.get('/requests/mine'),
+    ]);
+    const orders = ordData.success && Array.isArray(ordData.orders) ? ordData.orders : [];
+    const requests = reqData.success && Array.isArray(reqData.requests) ? reqData.requests : [];
+    sessionStorage.setItem(getOrdersCacheKey(), JSON.stringify({ orders, requests }));
+  } catch { /* silent prefetch */ }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  loadMyRequests();
   loadCatalogModels();
+  prewarmOrdersCache();
 
   // Direct "Discover Our Solutions" CTA to Latest Work section
   const discoverBtn = document.getElementById('discoverSolutionsBtn') || document.querySelector('.hero-btn');

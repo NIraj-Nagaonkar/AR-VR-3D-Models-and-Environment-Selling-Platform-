@@ -411,14 +411,14 @@ async function handleQueueAction(buttonElement, decision) {
 
     if (decision === 'accept') {
         statusCell.className = 'status-badge accepted';
-        statusCell.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Accepted</span>';
-        actionsCell.innerHTML = `<span class="action-status-approved"><i class="fa-solid fa-check"></i> Approved</span> <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')">Deliver Model</button>`;
+        statusCell.innerHTML = '<span>Accepted</span>';
+        actionsCell.innerHTML = `<span class="action-status-approved">Approved</span> <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')">Deliver Model</button>`;
         loadRequestsFromServer();
         loadAdminOrders();
     } else if (decision === 'reject') {
         statusCell.className = 'status-badge rejected';
-        statusCell.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> <span>Rejected</span>';
-        actionsCell.innerHTML = '<span class="action-status-declined"><i class="fa-solid fa-xmark"></i> Declined</span>';
+        statusCell.innerHTML = '<span>Rejected</span>';
+        actionsCell.innerHTML = '<span class="action-status-declined">Declined</span>';
         loadRequestsFromServer();
     }
 }
@@ -463,54 +463,47 @@ function addSampleRequestToQueue(requestId, clientName, customDescription, categ
     const statusClass = status.toLowerCase();
     let actionsHtml = `
         <div class="queue-actions">
-            <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="btn btn-accept btn-sm" onclick="handleQueueAction(this, 'accept')"><i class="fa-solid fa-check"></i> Accept</button>
-            <button class="btn btn-reject btn-sm" onclick="handleQueueAction(this, 'reject')"><i class="fa-solid fa-xmark"></i> Reject</button>
+            <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details">Details</button>
+            <button class="btn btn-accept btn-sm" onclick="handleQueueAction(this, 'accept')">Accept</button>
+            <button class="btn btn-reject btn-sm" onclick="handleQueueAction(this, 'reject')">Reject</button>
         </div>
     `;
     if (status === 'Delivered') {
         actionsHtml = `
             <div class="queue-actions">
-                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
+                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details">Details</button>
                 <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')" title="Update delivered 3D model">Update</button>
             </div>
         `;
     } else if (['Accepted', 'InProgress', 'Completed'].includes(status)) {
         actionsHtml = `
             <div class="queue-actions">
-                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
+                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details">Details</button>
                 <button class="btn-deliver btn-sm" onclick="openDeliverModelByRequest('${mongoId}')" title="Deliver 3D model to customer">Deliver Model</button>
             </div>
         `;
     } else if (status === 'Rejected') {
         actionsHtml = `
             <div class="queue-actions">
-                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details"><i class="fa-solid fa-eye"></i> Details</button>
-                <span class="action-status-declined"><i class="fa-solid fa-xmark"></i> Declined</span>
+                <button class="btn btn-details btn-sm" onclick="openRequestDetails('${mongoId}')" title="View Full Details">Details</button>
+                <span class="action-status-declined">Declined</span>
             </div>
         `;
     }
 
-    let statusIcon = '<i class="fa-solid fa-clock"></i>';
-    if (statusClass === 'accepted') statusIcon = '<i class="fa-solid fa-circle-check"></i>';
-    if (statusClass === 'delivered' || statusClass === 'completed') statusIcon = '<i class="fa-solid fa-box-open"></i>';
-    if (statusClass === 'rejected') statusIcon = '<i class="fa-solid fa-circle-xmark"></i>';
-
     let fileBadgeHtml = '';
     if (fileName && filePath) {
         const fileUrl = getClientFileUrl(filePath);
-        const iconClass = getFileIconClass(fileName);
         const shortName = fileName.length > 18 ? fileName.slice(0, 15) + '...' : fileName;
         fileBadgeHtml = `
             <a href="${fileUrl}" target="_blank" class="client-file-btn" download="${escapeHtml(fileName)}" title="Download ${escapeHtml(fileName)}">
-                <i class="fa-solid ${iconClass}"></i>
                 <span class="file-name-text">${escapeHtml(shortName)}</span>
             </a>
         `;
     }
 
-    const truncatedDesc = customDescription && customDescription.length > 85
-        ? customDescription.slice(0, 82) + '...'
+    const truncatedDesc = customDescription && customDescription.length > 68
+        ? customDescription.slice(0, 65) + '...'
         : (customDescription || 'No description provided');
 
     const subCodeHtml = secondaryReqCode && secondaryReqCode !== requestId
@@ -521,7 +514,6 @@ function addSampleRequestToQueue(requestId, clientName, customDescription, categ
         <td><span class="request-id-badge">${escapeHtml(requestId)}</span>${subCodeHtml}</td>
         <td>
             <div class="client-name-cell" title="${escapeHtml(email || clientName)}">
-                <div class="client-avatar"><i class="fa-solid fa-user"></i></div>
                 <div class="client-info">
                     <span class="client-name">${escapeHtml(clientName)}</span>
                     ${email ? `<span class="client-email">${escapeHtml(email)}</span>` : ''}
@@ -533,12 +525,12 @@ function addSampleRequestToQueue(requestId, clientName, customDescription, categ
                 <span>${escapeHtml(truncatedDesc)}</span>
             </div>
             <div class="req-summary-meta">
-                <span class="category-badge">${escapeHtml(category)}</span>
+                <span class="req-platform-sub">${escapeHtml(category)}</span>
                 ${fileBadgeHtml}
             </div>
         </td>
         <td class="date-cell">${escapeHtml(date)}</td>
-        <td class="status-cell"><span class="status-badge ${statusClass}">${statusIcon} <span>${escapeHtml(status)}</span></span></td>
+        <td class="status-cell"><span class="status-badge ${statusClass}"><span>${escapeHtml(status)}</span></span></td>
         <td class="actions-cell">${actionsHtml}</td>
     `;
     tbody.appendChild(newRow);
@@ -1352,12 +1344,11 @@ function renderFilteredOrders() {
         if (hasFile) {
             const shortName = o.delivery.fileName.length > 20 ? o.delivery.fileName.slice(0, 17) + '...' : o.delivery.fileName;
             assetBadge = `
-                <button type="button" class="client-file-btn" style="margin-top:6px;" onclick="downloadAdminDelivery('${escapeHtml(o.orderId)}', '${escapeHtml(o.delivery.fileName)}')" title="Download ${escapeHtml(o.delivery.fileName)}">
-                    <i class="fa-solid fa-cube"></i>
+                <button type="button" class="client-file-btn" style="margin-top:5px;" onclick="downloadAdminDelivery('${escapeHtml(o.orderId)}', '${escapeHtml(o.delivery.fileName)}')" title="Download ${escapeHtml(o.delivery.fileName)}">
                     <span class="file-name-text">${escapeHtml(shortName)}</span>
                 </button>`;
         } else if (hasLink) {
-            assetBadge = `<a href="${escapeHtml(o.delivery.externalUrl)}" target="_blank" rel="noopener noreferrer" class="client-file-btn" style="margin-top:6px;"><i class="fa-solid fa-link"></i> Delivery Link</a>`;
+            assetBadge = `<a href="${escapeHtml(o.delivery.externalUrl)}" target="_blank" rel="noopener noreferrer" class="client-file-btn" style="margin-top:5px;">Delivery Link</a>`;
         }
 
         return `
@@ -1365,7 +1356,6 @@ function renderFilteredOrders() {
                 <td><span class="request-id-badge">${escapeHtml(o.orderId)}</span>${reqCode}</td>
                 <td>
                     <div class="client-name-cell" title="${escapeHtml(custEmail || custName)}">
-                        <div class="client-avatar"><i class="fa-solid fa-user"></i></div>
                         <div class="client-info">
                             <span class="client-name">${escapeHtml(custName)}</span>
                             ${custEmail ? `<span class="client-email">${escapeHtml(custEmail)}</span>` : ''}
