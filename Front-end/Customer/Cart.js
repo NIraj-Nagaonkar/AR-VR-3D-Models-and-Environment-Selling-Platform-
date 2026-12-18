@@ -74,11 +74,14 @@ function renderCart() {
     const unitPrice = Number(item.price) || 0;
     const lineTotal = unitPrice * qty;
     const thumbSrc = safeThumbUrl(item.thumbnailUrl || item.previewUrl);
-    const isVideo = item.mediaType === 'video' || /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(thumbSrc);
+    const isModel = item.mediaType === 'model' || /\.glb(\?.*)?$/i.test(thumbSrc);
+    const isVideo = !isModel && (item.mediaType === 'video' || /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(thumbSrc));
 
-    const mediaHtml = isVideo && !item.thumbnailUrl
-      ? `<video muted playsinline preload="metadata" src="${escapeHtml(thumbSrc)}#t=0.5"></video>`
-      : `<img src="${escapeHtml(thumbSrc)}" alt="${title}">`;
+    const mediaHtml = isModel && !item.thumbnailUrl
+      ? `<span style="font-size:12px;font-weight:700;letter-spacing:0.5px;color:#0284c7;">3D GLB</span>`
+      : isVideo && !item.thumbnailUrl
+        ? `<video muted playsinline preload="metadata" src="${escapeHtml(thumbSrc)}#t=0.5"></video>`
+        : `<img src="${escapeHtml(thumbSrc)}" alt="${title}">`;
 
     return `
       <div class="cart-item-card" data-cart-row="${pid}">

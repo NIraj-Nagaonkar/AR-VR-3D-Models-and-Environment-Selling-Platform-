@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether3D - AI Agent</title>
+  <link rel="stylesheet" href="AiAgent.css?v=skyblue" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <a href="Admin.html" class="sidebar-brand">
+          <span class="brand-title">Aether<strong>3D</strong></span>
+        </a>
+        <button class="icon-btn-ghost" id="menuBtn" title="Toggle Sidebar (Ctrl+B)" aria-label="Toggle Sidebar">
+          <i class="fa-solid fa-angles-left" id="sidebarToggleIcon"></i>
+        </button>
+      </div>
+
+      <button class="new-session-btn" id="newChatBtn" title="Start New Chat (Ctrl+K)">
+        <span class="btn-text">+ New Chat</span>
+        <span class="kbd-shortcut">Ctrl+K</span>
+      </button>
+
+      <nav class="sidebar-nav">
+        <a href="Admin.html" class="nav-item back-dashboard-item" id="btnBackToDashboard" title="Back to Admin Dashboard">
+          <span class="btn-text">&larr; Admin Dashboard</span>
+        </a>
+        <button class="nav-item active" id="sideNavChatBtn" data-view="chat" title="AI Agent Chat">
+          <span class="btn-text">AI Agent</span>
+          <span class="active-indicator"></span>
+        </button>
+        <button class="nav-item" id="settingsBtn" title="AI Settings">
+          <span class="btn-text">Settings</span>
+        </button>
+      </nav>
+
+      <div class="recent-section">
+        <div class="section-label">RECENTS</div>
+        <ul class="chat-list" id="recentList"></ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user-card" id="userCard" title="View Account Details">
+          <div class="user-avatar-wrap">
+            <img src="../../Assets/admin-avatar.png" alt="Admin" class="user-avatar-img" id="sidebarAvatarImg" />
+            <span class="online-indicator"></span>
+          </div>
+          <div class="user-meta">
+            <span class="user-name" id="sidebarUserName">Aether3D Admin</span>
+            <span class="user-role" id="sidebarUserRole">Administrator</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="main-content">
+      <header class="top-nav">
+        <div class="top-nav-left">
+          <button class="icon-btn-ghost top-menu-btn" id="topNavMenuBtn" title="Toggle Sidebar">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="breadcrumbs">
+            <span class="crumb-link">Aether3D</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-current" id="breadcrumbActiveTitle">AI Agent</span>
+          </div>
+        </div>
+
+        <div class="top-nav-right">
+          <div class="engine-mode-tabs" id="engineModeTabs">
+            <button type="button" class="mode-tab-btn active" id="tabModeAgent" data-mode="agent" title="Generate 3D models and build in Unity">
+              <span>3D Builder</span>
+            </button>
+            <button type="button" class="mode-tab-btn" id="tabModeGemini" data-mode="gemini" title="Chat with Gemini about 3D models & shaders">
+              <span>Gemini Chat</span>
+            </button>
+            <button type="button" class="mode-tab-btn" id="tabModeLuma" data-mode="luma" title="Generate images and video with Luma 3D">
+              <span>Luma 3D</span>
+            </button>
+          </div>
+
+          <div class="nav-user-avatar" id="navUserAvatar" title="Account Details" style="cursor: pointer;">
+            <img src="../../Assets/admin-avatar.png" alt="Admin" />
+          </div>
+        </div>
+      </header>
+
+      <div class="workspace-view active" id="viewChatPane">
+        <div class="chat-viewport" id="chatContainer">
+          <div class="welcome-view" id="welcomeBox">
+            <div class="welcome-header">
+              <h1 class="welcome-title">Hello, <span id="welcomeGreetingSubject" style="color:#0284c7;">Creator</span></h1>
+              <p class="welcome-subtitle" id="welcomeSubtitle">Choose a mode above: build 3D assets in Unity, chat with Gemini, or generate visuals with Luma 3D.</p>
+            </div>
+          </div>
+
+          <div class="messages-list" id="messagesList"></div>
+        </div>
+
+        <div class="input-section" id="chatInputSection">
+          <div class="luma-controls-bar" id="lumaControlsBar" style="display: none;">
+            <div class="luma-control-group">
+              <span class="control-label">Model:</span>
+              <select id="lumaModelSelect" class="luma-select">
+                <option value="uni-1" selected>uni-1 (3D Visual &amp; Concept)</option>
+                <option value="uni-1-max">uni-1-max (High Detail)</option>
+                <option value="ray-3.2">ray-3.2 (Video)</option>
+              </select>
+            </div>
+            <div class="luma-control-group">
+              <span class="control-label">Ratio:</span>
+              <div class="ratio-buttons" id="ratioButtons">
+                <button type="button" class="ratio-btn active" data-ratio="16:9">16:9</button>
+                <button type="button" class="ratio-btn" data-ratio="1:1">1:1</button>
+                <button type="button" class="ratio-btn" data-ratio="9:16">9:16</button>
+                <button type="button" class="ratio-btn" data-ratio="4:3">4:3</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="prompt-chips-container" id="promptChipsContainer">
+            <button type="button" class="suggestion-chip" data-prompt="Build a low-poly tree with foliage sway animation in Unity">
+              <span>Low-Poly Tree</span>
+            </button>
+            <button type="button" class="suggestion-chip" data-prompt="Build a sci-fi drone with hover animation in Unity">
+              <span>Sci-Fi Drone</span>
+            </button>
+            <button type="button" class="suggestion-chip" data-prompt="Generate PBR shader notes for a brushed metal 3D asset">
+              <span>PBR Shader Help</span>
+            </button>
+          </div>
+
+          <div class="floating-input-card">
+            <div class="input-card-inner">
+              <input type="file" id="promptAttachmentInput" accept=".glb,.gltf,.obj,image/*" style="display: none;" />
+              <button type="button" class="btn-attach" id="btnAttachPrompt" title="Attach Reference File">
+                <i class="fa-solid fa-plus"></i>
+              </button>
+
+              <textarea
+                id="promptInput"
+                rows="1"
+                placeholder="Describe what you want to build or ask..."
+                autofocus
+              ></textarea>
+
+              <div class="input-actions-right">
+                <div class="agent-model-picker" id="agentModelPicker" title="AI provider and model">
+                  <select id="agentProviderSelect" aria-label="AI provider"></select>
+                  <input type="text" id="agentModelInput" aria-label="Model name (optional)" placeholder="model" spellcheck="false" />
+                </div>
+                <button type="button" class="engine-select-pill" id="modeSwitchBtn" title="Switch Mode">
+                  <span id="activeEngineChip">3D Builder</span>
+                  <i class="fa-solid fa-chevron-down pill-arrow"></i>
+                </button>
+                <button type="button" class="btn-send-purple" id="sendBtn" title="Send" disabled aria-label="Send message">
+                  <i class="fa-solid fa-arrow-up"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="input-disclaimer" id="inputDisclaimer">
+            Review generated commands and verify scale or topology before publishing models.
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" style="display: none;">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>AI Settings</span>
+        </div>
+        <button class="modal-close" id="closeSettingsBtn" aria-label="Close Settings">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-content-body">
+        <div class="modal-tabs">
+          <button class="modal-tab active" id="tabGeminiBtn" data-tab="gemini">Google Gemini</button>
+          <button class="modal-tab" id="tabLumaBtn" data-tab="luma">Luma AI</button>
+        </div>
+
+        <div class="modal-tab-pane active" id="geminiTabPane">
+          <div class="setting-item">
+            <label for="apiKeyInput" class="setting-title">Gemini API Key (Optional Override)</label>
+            <div class="input-group-row">
+              <input type="password" id="apiKeyInput" class="custom-input" placeholder="Loaded from server .env by default" />
+              <button class="btn-input-action" id="toggleKeyVisibility" title="Toggle visibility">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+            <span class="setting-description">Server environment configuration is used by default.</span>
+          </div>
+
+          <div class="setting-item">
+            <label for="modelSelect" class="setting-title">Default Gemini Model</label>
+            <select id="modelSelect" class="custom-input custom-select">
+              <option value="gemini-flash-latest" selected>gemini-flash-latest (Recommended)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash (Fast)</option>
+              <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+              <option value="gemini-3.6-pro">gemini-3.6-pro (Pro)</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-title">Status</label>
+            <div class="connection-status-box" id="modalConnectionStatus">
+              <span>Google Gemini API: Ready</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-tab-pane" id="lumaTabPane" style="display: none;">
+          <div class="setting-item">
+            <label for="lumaApiKeyInput" class="setting-title">Luma API Key (Optional Override)</label>
+            <div class="input-group-row">
+              <input type="password" id="lumaApiKeyInput" class="custom-input" placeholder="Loaded from server .env by default" />
+              <button class="btn-input-action" id="toggleLumaKeyVisibility" title="Toggle visibility">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+            <span class="setting-description">Configured via <code>LUMA_API_KEY</code> on the server.</span>
+          </div>
+
+          <div class="setting-item">
+            <label for="modalLumaModelSelect" class="setting-title">Default Luma Model</label>
+            <select id="modalLumaModelSelect" class="custom-input custom-select">
+              <option value="uni-1" selected>uni-1 (Image / Concept)</option>
+              <option value="uni-1-max">uni-1-max (High Detail)</option>
+              <option value="ray-3.2">ray-3.2 (Video)</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <label class="setting-title">Connection</label>
+              <button type="button" id="testLumaBtn" class="btn-test-conn">Test Connection</button>
+            </div>
+            <div class="connection-status-box" id="modalLumaConnectionStatus">
+              <span>Luma API: Ready</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer-actions">
+        <button class="btn-cancel" id="cancelSettingsBtn">Close</button>
+        <button class="btn-save" id="saveSettingsBtn">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Profile Modal -->
+  <div class="modal-backdrop" id="userProfileModal" style="display: none;">
+    <div class="modal-dialog user-profile-modal-dialog">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span>Account Details</span>
+        </div>
+        <button class="modal-close" id="closeProfileModalBtn" aria-label="Close Profile">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="modal-content-body profile-modal-body">
+        <div class="profile-hero-card">
+          <div class="profile-hero-avatar-wrap">
+            <img src="../../Assets/admin-avatar.png" alt="Admin" class="profile-hero-avatar" id="modalProfileAvatar" />
+            <span class="profile-status-indicator" title="Active Session"></span>
+          </div>
+          <div class="profile-hero-info">
+            <div class="profile-hero-name-row">
+              <h3 id="modalProfileName">Creator</h3>
+              <span class="profile-badge-role" id="modalProfileRoleBadge">Administrator</span>
+            </div>
+            <div class="profile-hero-email" id="modalProfileEmail">user@example.com</div>
+            <div class="profile-id-row">
+              <span class="profile-id-label">USER ID:</span>
+              <code class="profile-id-code" id="modalProfileId">-</code>
+              <button type="button" class="btn-copy-id" id="btnCopyUserId" title="Copy User ID">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="profile-details-section">
+          <div class="profile-section-title">
+            <span>Profile</span>
+          </div>
+          <div class="profile-details-grid">
+            <div class="profile-detail-card">
+              <span class="detail-label">Full Name</span>
+              <span class="detail-value" id="detailModalName">-</span>
+            </div>
+            <div class="profile-detail-card">
+              <span class="detail-label">Email</span>
+              <span class="detail-value" id="detailModalEmail">-</span>
+            </div>
+            <div class="profile-detail-card">
+              <span class="detail-label">Role</span>
+              <span class="detail-value" id="detailModalRole">-</span>
+            </div>
+            <div class="profile-detail-card">
+              <span class="detail-label">Status</span>
+              <span class="detail-value status-active" id="detailModalStatus">Active</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer-actions profile-footer-actions">
+        <a href="Admin.html" class="btn-footer-link" id="modalLinkAdminDashboard">
+          <span>Admin Dashboard</span>
+        </a>
+        <div class="profile-footer-right">
+          <button type="button" class="btn-cancel" id="closeProfileFooterBtn">Close</button>
+          <button type="button" class="btn-profile-logout" id="btnProfileLogout">
+            <span>Log Out</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="AiAgent.js?v=clean"></script>
+</body>
+</html>

@@ -11,25 +11,43 @@ function getMediaBucket() {
   return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: BUCKET_NAME });
 }
 
-function getMediaKind(mimeType = "") {
-  return mimeType.startsWith("video/") ? "video" : "image";
+function isGlb(buffer) {
+  // Binary glTF files always start with the ASCII magic "glTF" and version 2
+  return Boolean(buffer && buffer.length > 12 && buffer.toString("ascii", 0, 4) === "glTF" && buffer.readUInt32LE(4) === 2);
+}
+
+function getMediaKind(mimeType = "", originalName = "") {
+  const ext = path.extname(originalName).toLowerCase();
+  if (ext === ".glb" || mimeType === "model/gltf-binary") return "model";
+  if (mimeType.startsWith("video/")) return "video";
+  return "image";
 }
 
 // @route   POST /api/media/upload   (admin only)
-// @desc    Upload image or video directly into MongoDB GridFS
+// @desc    Upload image, video, or GLB 3D model directly into MongoDB GridFS
 const uploadMedia = async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({
         success: false,
         code: "VALIDATION_FAILED",
-        message: "Please select an image or video file to upload.",
+        message: "Please select an image, video, or .glb file to upload.",
+      });
+    }
+
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    if (ext === ".glb" && !isGlb(req.file.buffer)) {
+      return res.status(400).json({
+        success: false,
+        code: "VALIDATION_FAILED",
+        message: "Invalid .glb file. Expected a valid binary glTF 2.0 (.glb) model.",
       });
     }
 
     const bucket = getMediaBucket();
     const safeName = `${Date.now()}-${path.basename(req.file.originalname).replace(/[^\w.-]/g, "_")}`;
-    const contentType = req.file.mimetype || "application/octet-stream";
+    const contentType = ext === ".glb" ? "model/gltf-binary" : (req.file.mimetype || "application/octet-stream");
+    const kind = getMediaKind(contentType, req.file.originalname);
 
     const fileId = await new Promise((resolve, reject) => {
       const uploadStream = bucket.openUploadStream(safeName, {
@@ -37,7 +55,7 @@ const uploadMedia = async (req, res, next) => {
           contentType,
           originalName: req.file.originalname,
           uploadedBy: req.user?._id ? String(req.user._id) : "",
-          kind: getMediaKind(contentType),
+          kind,
         },
       });
 
@@ -57,7 +75,7 @@ const uploadMedia = async (req, res, next) => {
         fileName: safeName,
         contentType,
         size: req.file.size,
-        kind: getMediaKind(contentType),
+        kind,
       },
     });
   } catch (err) {

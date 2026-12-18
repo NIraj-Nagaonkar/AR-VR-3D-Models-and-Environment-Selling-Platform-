@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Aether3D - Workshop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <link rel="stylesheet" href="workshop/workshop.css?v=3" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="workshop/workshop.js?v=5"></script>
+</head>
+
+<body class="ws-body">
+
+  <header class="ws-header">
+    <a href="/Customer/Customer.html" id="wsBrandLink" class="ws-logo">Aether<span>3D</span> <small>Workshop</small></a>
+    <div class="ws-header-title" id="wsModelTitle">Loading…</div>
+    <div class="ws-header-actions">
+      <button type="button" class="btn btn-primary btn-sm admin-only" id="wsUploadBtn" hidden><i class="fa-solid fa-upload"></i> <span>Add model</span></button>
+      <a href="/Customer/Customer.html" id="wsBackNavLink" class="btn btn-outline btn-sm">Home</a>
+    </div>
+  </header>
+
+  <div class="ws-layout">
+
+    <!-- Model library -->
+    <aside class="ws-library" aria-label="Model library">
+      <div class="ws-library-head">
+        <h2>Models</h2>
+        <div class="ws-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="wsLibSearch" placeholder="Search models" /></div>
+      </div>
+      <ul class="ws-lib-list" id="wsLibList"></ul>
+    </aside>
+
+    <!-- 3D stage -->
+    <main class="ws-stage" id="wsStage">
+      <div class="ws-viewport" id="wsViewport"></div>
+
+      <div class="ws-loading" id="wsLoading" hidden>
+        <div class="ws-spinner"></div>
+        <p id="wsLoadingText">Loading model…</p>
+        <div class="ws-progress"><div id="wsProgressBar"></div></div>
+      </div>
+
+      <div class="ws-toolbar" role="toolbar" aria-label="View controls">
+        <button type="button" data-view="iso" title="Reset view"><i class="fa-solid fa-house"></i></button>
+        <button type="button" data-view="front" title="Front">F</button>
+        <button type="button" data-view="right" title="Side">S</button>
+        <button type="button" data-view="top" title="Top">T</button>
+        <span class="ws-tool-sep"></span>
+        <button type="button" id="wsAutoRotate" title="Auto-rotate"><i class="fa-solid fa-rotate"></i></button>
+        <button type="button" id="wsShot" title="Save screenshot"><i class="fa-solid fa-camera"></i></button>
+        <button type="button" id="wsFullscreen" title="Full screen"><i class="fa-solid fa-expand"></i></button>
+      </div>
+
+      <div class="ws-dims" id="wsDims"></div>
+      <div class="ws-hover-tag" id="wsHoverTag" hidden></div>
+      <p class="ws-hint" id="wsHint">Drag to rotate · Scroll or pinch to zoom · Click a part to inspect it</p>
+
+      <div class="ws-xr-bar">
+        <button type="button" class="ws-xr-btn" id="wsArBtn"><i class="fa-solid fa-mobile-screen"></i> View in AR</button>
+        <button type="button" class="ws-xr-btn" id="wsVrBtn" disabled title="Checking for a VR headset…"><i class="fa-solid fa-vr-cardboard"></i> Enter VR</button>
+      </div>
+      <div class="ws-ar-banner" id="wsArBanner" hidden>
+        <button type="button" class="btn btn-primary" id="wsArBannerBtn"><i class="fa-solid fa-cube"></i> Tap to view in AR</button>
+      </div>
+    </main>
+
+    <!-- Inspector -->
+    <aside class="ws-inspector" aria-label="Inspector">
+      <nav class="ws-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="parts" class="active"><i class="fa-solid fa-layer-group"></i><span>Parts</span></button>
+        <button type="button" role="tab" data-tab="style"><i class="fa-solid fa-palette"></i><span>Customize</span></button>
+        <button type="button" role="tab" data-tab="explore"><i class="fa-solid fa-up-right-and-down-left-from-center"></i><span>Explore</span></button>
+        <button type="button" role="tab" data-tab="info"><i class="fa-solid fa-circle-info"></i><span>Info</span></button>
+        <button type="button" role="tab" data-tab="saved"><i class="fa-solid fa-bookmark"></i><span>Saved</span></button>
+      </nav>
+
+      <!-- Parts -->
+      <section class="ws-panel active" data-panel="parts">
+        <div class="ws-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="wsPartSearch" placeholder="Search parts" /></div>
+        <div class="ws-row-btns">
+          <button type="button" class="ws-chip" id="wsShowAll"><i class="fa-solid fa-eye"></i> Show all</button>
+          <button type="button" class="ws-chip" id="wsIsolate" disabled><i class="fa-solid fa-crosshairs"></i> Isolate</button>
+          <button type="button" class="ws-chip" id="wsHideSel" disabled><i class="fa-solid fa-eye-slash"></i> Hide</button>
+        </div>
+        <ul class="ws-part-list" id="wsPartList"></ul>
+      </section>
+
+      <!-- Customize -->
+      <section class="ws-panel" data-panel="style">
+        <div class="ws-seg" id="wsStyleTarget">
+          <button type="button" data-target="selected" class="active">Selected part</button>
+          <button type="button" data-target="all">Whole model</button>
+        </div>
+        <p class="ws-muted" id="wsStyleHint">Click a part on the model to customise it.</p>
+        <h4 class="ws-h">Colour</h4>
+        <div class="ws-swatches" id="wsSwatches"></div>
+        <label class="ws-custom-color">Custom colour <input type="color" id="wsColorPicker" value="#0ea5e9" /></label>
+        <h4 class="ws-h">Finish</h4>
+        <div class="ws-seg" id="wsFinishes"></div>
+        <div class="ws-row-btns">
+          <button type="button" class="ws-chip" id="wsResetStyle"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+          <button type="button" class="ws-chip" id="wsResetAll"><i class="fa-solid fa-broom"></i> Reset everything</button>
+        </div>
+      </section>
+
+      <!-- Explore -->
+      <section class="ws-panel" data-panel="explore">
+        <h4 class="ws-h">Exploded view</h4>
+        <div class="ws-slider-row">
+          <i class="fa-solid fa-compress"></i>
+          <input type="range" id="wsExplode" min="0" max="100" value="0" aria-label="Explode amount" />
+          <i class="fa-solid fa-expand"></i>
+        </div>
+        <div class="ws-row-btns">
+          <button type="button" class="ws-chip" id="wsAssemble">Assemble</button>
+          <button type="button" class="ws-chip" id="wsExplodeAll">Explode</button>
+        </div>
+
+        <div id="wsFxBlock" hidden>
+          <h4 class="ws-h">Live effects</h4>
+          <label class="ws-check-row"><input type="checkbox" id="wsFxOn" checked /> Wind &amp; blowing snow</label>
+          <div class="ws-slider-row">
+            <i class="fa-solid fa-wind"></i>
+            <input type="range" id="wsFxStrength" min="0" max="300" value="100" aria-label="Wind strength" />
+            <span id="wsFxStrengthVal" class="ws-muted">1.0×</span>
+          </div>
+        </div>
+
+        <div id="wsAnimBlock" hidden>
+          <h4 class="ws-h">Animation</h4>
+          <select id="wsClip" class="ws-select" aria-label="Animation"></select>
+          <div class="ws-anim-row">
+            <button type="button" class="ws-icon-btn" id="wsPlay" title="Play"><i class="fa-solid fa-play"></i></button>
+            <input type="range" id="wsScrub" min="0" max="1000" value="0" aria-label="Animation position" />
+            <select id="wsSpeed" class="ws-select ws-select-sm" aria-label="Speed">
+              <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="wsStepsBlock" hidden>
+          <h4 class="ws-h">Guided tour</h4>
+          <div class="ws-step-card">
+            <div class="ws-step-count" id="wsStepCount"></div>
+            <h5 id="wsStepTitle"></h5>
+            <p id="wsStepText"></p>
+            <div class="ws-row-btns">
+              <button type="button" class="ws-chip" id="wsStepPrev"><i class="fa-solid fa-arrow-left"></i> Back</button>
+              <button type="button" class="ws-chip ws-chip-primary" id="wsStepNext">Next <i class="fa-solid fa-arrow-right"></i></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Info -->
+      <section class="ws-panel" data-panel="info">
+        <div id="wsPartInfo"></div>
+        <div id="wsModelInfo"></div>
+        <div class="ws-admin-box admin-only" id="wsAdminBox" hidden></div>
+      </section>
+
+      <!-- Saved -->
+      <section class="ws-panel" data-panel="saved">
+        <form class="ws-save-form" id="wsSaveForm">
+          <h4 class="ws-h">Save this configuration</h4>
+          <input type="text" id="wsSaveName" maxlength="80" placeholder="e.g. Black body, orange props" required />
+          <textarea id="wsSaveNote" maxlength="1000" rows="2" placeholder="Note for the Aether3D team (optional)"></textarea>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+        </form>
+        <button type="button" class="ws-chip" id="wsCopyLink"><i class="fa-solid fa-link"></i> Copy share link</button>
+        <h4 class="ws-h" id="wsSavedTitle">My saved configurations</h4>
+        <ul class="ws-saved-list" id="wsSavedList"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Shown on top of the camera view during live AR (WebXR dom-overlay) -->
+  <div class="ws-ar-overlay" id="wsArOverlay" hidden>
+    <p class="ws-ar-overlay-hint" id="wsArHint">Move your phone slowly, then tap the ring to place the model.</p>
+    <div class="ws-ar-overlay-btns">
+      <button type="button" class="ws-xr-btn" id="wsArMove"><i class="fa-solid fa-arrows-up-down-left-right"></i> Move</button>
+      <button type="button" class="ws-xr-btn" id="wsArExit"><i class="fa-solid fa-xmark"></i> Exit AR</button>
+    </div>
+  </div>
+
+  <!-- AR dialog -->
+  <dialog class="ws-dialog ws-ar-dialog" id="wsArDialog">
+    <div class="ws-dialog-head">
+      <h3><i class="fa-solid fa-mobile-screen"></i> View in your space</h3>
+      <button type="button" class="ws-icon-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="ws-ar-body" data-ar-body></div>
+  </dialog>
+
+  <!-- Admin: add model -->
+  <dialog class="ws-dialog" id="wsUploadDialog">
+    <div class="ws-dialog-head">
+      <h3><i class="fa-solid fa-upload"></i> Add a model to the Workshop</h3>
+      <button type="button" class="ws-icon-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="ws-seg" id="wsUploadMode">
+      <button type="button" data-mode="file" class="active">Upload .glb</button>
+      <button type="button" data-mode="agent">From Unity agent</button>
+    </div>
+    <form id="wsUploadForm" class="ws-form">
+      <label data-only="file">GLB file
+        <input type="file" id="wsUpFile" accept=".glb,model/gltf-binary" />
+        <small>Export from Unity with glTFast or UnityGLTF (or via Blender). Max 80 MB.</small>
+      </label>
+      <label data-only="agent" hidden>Agent model
+        <select id="wsUpArtifact" class="ws-select"><option value="">Loading…</option></select>
+      </label>
+      <label>Title <input type="text" id="wsUpTitle" maxlength="120" placeholder="e.g. Hydraulic press" /></label>
+      <label>Description <textarea id="wsUpDesc" rows="3" maxlength="4000"></textarea></label>
+      <label class="ws-check"><input type="checkbox" id="wsUpPublish" checked /> Publish now (visible to clients)</label>
+      <div class="ws-form-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="wsUpSubmit">Add model</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Admin: edit part info -->
+  <dialog class="ws-dialog" id="wsPartDialog">
+    <div class="ws-dialog-head">
+      <h3><i class="fa-solid fa-pen"></i> Edit part information</h3>
+      <button type="button" class="ws-icon-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="wsPartForm" class="ws-form">
+      <p class="ws-muted">Node in the GLB: <code id="wsPartNode"></code></p>
+      <label>Display name <input type="text" id="wsPartName" maxlength="120" /></label>
+      <label>Description <textarea id="wsPartDesc" rows="3" maxlength="2000"></textarea></label>
+      <label>Specifications <textarea id="wsPartSpecs" rows="4" placeholder="Material: Aluminium&#10;Weight: 1.2 kg"></textarea><small>One per line, as <em>Name: value</em>.</small></label>
+      <label>Colour choices <input type="text" id="wsPartColors" placeholder="#111827, #ef4444, #f8fafc" /><small>Hex colours offered to clients for this part.</small></label>
+      <label class="ws-check"><input type="checkbox" id="wsPartHideable" checked /> Clients may hide this part</label>
+      <div class="ws-form-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+</body>
+
+</html>

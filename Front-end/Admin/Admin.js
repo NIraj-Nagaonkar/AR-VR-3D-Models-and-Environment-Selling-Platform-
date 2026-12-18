@@ -146,12 +146,6 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
-// --- AI Chat Drawer Control Logic ---
-function toggleAiChatDrawer() {
-    const drawer = document.getElementById('aiChatDrawer');
-    drawer.classList.toggle('open');
-}
-
 // --- Modal Controls & Navigation Actions ---
 function openModal(modalId) {
     closeMenuDropdown();
@@ -195,11 +189,11 @@ function showAdminToast(msg, type = 'info') {
 function visitClientDashboard() {
     closeMenuDropdown();
     window.location.href = '/Customer/Customer.html';
-}   
+}
 
-function visitWorkSpace() {
+function visitAiAgent() {
     closeMenuDropdown();
-    window.location.href = 'Workspace.html';
+    window.location.href = 'AiAgent.html';
 }
 
 function loadAdminProfileData() {
@@ -315,51 +309,6 @@ window.addEventListener('click', (e) => {
     if (e.target === settingsModal) closeModal('settingsModal');
     if (e.target === requestDetailsModal) closeModal('requestDetailsModal');
 });
-
-// --- Integrated AI Chat API Logic ---
-async function handleSendMessage(event) {
-    event.preventDefault();
-    const inputField = document.getElementById('chatInput');
-    const messageContainer = document.getElementById('chatMessages');
-    const userText = inputField.value.trim();
-
-    if (!userText) return;
-
-    // Append User Message
-    const userBubble = document.createElement('div');
-    userBubble.className = 'message user';
-    userBubble.innerText = userText;
-    messageContainer.appendChild(userBubble);
-
-    inputField.value = '';
-    messageContainer.scrollTop = messageContainer.scrollHeight;
-
-    // Append temporary Loading Bubble for AI response
-    const loadingBubble = document.createElement('div');
-    loadingBubble.className = 'message assistant';
-    loadingBubble.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing request...';
-    messageContainer.appendChild(loadingBubble);
-    messageContainer.scrollTop = messageContainer.scrollHeight;
-
-    try {
-        // Simulated delay & response for AI API integration endpoint
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        let aiReply = `I've analyzed your request regarding "${userText}". All active 3D/AR models are operating nominally.`;
-        
-        if (userText.toLowerCase().includes('model') || userText.toLowerCase().includes('environment')) {
-            aiReply = "You can filter through company 3D AR/VR models and immersive environments right from the main asset gallery.";
-        } else if (userText.toLowerCase().includes('client') || userText.toLowerCase().includes('dashboard')) {
-            aiReply = "You can jump to the client-side view anytime via the top right menu options.";
-        }
-
-        loadingBubble.innerText = aiReply;
-    } catch (error) {
-        loadingBubble.innerText = "Error connecting to AI API endpoint. Please check your network configuration.";
-        loadingBubble.style.color = "#DC2626";
-    }
-    
-    messageContainer.scrollTop = messageContainer.scrollHeight;
-}
 
 // --- Queue Project Request Management Logic ---
 
@@ -930,7 +879,7 @@ async function publishCatalogAsset({ title, category, description, price, format
         return;
     }
     if (!mediaFile) {
-        showAdminToast('Please choose an image or video file.', 'error');
+        showAdminToast('Please choose an image, video, or .glb file.', 'error');
         return;
     }
 
@@ -1032,6 +981,31 @@ async function deletePublishedModel(productId) {
     }
 }
 
+const MODEL_VIEWER_URL = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+let adminModelViewerLoading = null;
+
+function ensureAdminModelViewer() {
+    if (customElements.get('model-viewer')) return Promise.resolve();
+    if (!adminModelViewerLoading) {
+        adminModelViewerLoading = import(MODEL_VIEWER_URL).catch(err => {
+            adminModelViewerLoading = null;
+            console.warn('Could not load model-viewer:', err);
+        });
+    }
+    return adminModelViewerLoading;
+}
+
+function isGlbMediaUrl(url) {
+    return /\.glb(\?.*)?$/i.test(url || '');
+}
+
+function buildAdminModelHtml(mediaUrl, customThumbnailUrl, title) {
+    ensureAdminModelViewer();
+    const hasCustomPoster = Boolean(customThumbnailUrl && String(customThumbnailUrl).trim());
+    const posterAttr = hasCustomPoster ? ` poster="${escapeHtml(customThumbnailUrl)}"` : '';
+    return `<model-viewer src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title || '3D Model')}" camera-controls auto-rotate shadow-intensity="1" interaction-prompt="none"${posterAttr}></model-viewer>`;
+}
+
 function buildAdminVideoHtml(mediaUrl, customThumbnailUrl) {
     const hasCustomPoster = Boolean(customThumbnailUrl && String(customThumbnailUrl).trim());
     const posterAttr = hasCustomPoster ? ` poster="${escapeHtml(customThumbnailUrl)}"` : '';
@@ -1046,16 +1020,20 @@ function buildAdminProductCard(p) {
     card.setAttribute('data-category', CATEGORY_FILTER_MAP[p.category] || '3d');
 
     const mediaUrl = p.previewUrl || p.thumbnailUrl || '../../Assets/Model_1.PNG';
-    const isVideo = p.mediaType === 'video';
+    const isModel = p.mediaType === 'model' || isGlbMediaUrl(mediaUrl);
+    const isVideo = !isModel && p.mediaType === 'video';
+    const mediaHtml = isModel
+        ? buildAdminModelHtml(mediaUrl, p.thumbnailUrl, p.title)
+        : isVideo
+            ? buildAdminVideoHtml(mediaUrl, p.thumbnailUrl)
+            : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.title)}">`;
     const tagsHtml = (Array.isArray(p.format) && p.format.length ? p.format : [p.category || 'Server'])
         .map(t => `<span class="tag">${escapeHtml(t)}</span>`)
         .join('');
 
     card.innerHTML = `
         <div class="asset-preview">
-            ${isVideo
-                ? buildAdminVideoHtml(mediaUrl, p.thumbnailUrl)
-                : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.title)}">`}
+            ${mediaHtml}
             <div class="asset-badge">${escapeHtml(p.category || '3D Model')}</div>
         </div>
         <div class="asset-details">
@@ -1072,8 +1050,7 @@ function buildAdminProductCard(p) {
 
 async function loadPublishedModelsFromServer() {
     const grid = document.getElementById('assetGridContainer');
-    const lwGrid = document.getElementById('latestWorkAdminGrid');
-    if (!grid && !lwGrid) return;
+    if (!grid) return;
 
     try {
         const res = await fetch('/api/products?limit=50');
@@ -1081,58 +1058,11 @@ async function loadPublishedModelsFromServer() {
         if (!res.ok || !data.success) return;
 
         const products = data.products || [];
-        const latestWorkItems = products.filter(p => p.category === 'Latest Work');
         const catalogItems = products.filter(p => p.category !== 'Latest Work');
 
-        if (grid) {
-            grid.querySelectorAll('[data-mongo-product="true"]').forEach(el => el.remove());
-            for (let i = catalogItems.length - 1; i >= 0; i--) {
-                grid.prepend(buildAdminProductCard(catalogItems[i]));
-            }
-        }
-
-        if (lwGrid) {
-            if (latestWorkItems.length === 0) {
-                lwGrid.innerHTML = `
-                    <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button" tabindex="0">
-                        <div class="lw-banner-media lw-add-placeholder">
-                            <div class="lw-add-circle">+</div>
-                            <span class="lw-add-label">Add your latest work</span>
-                            <span class="lw-add-sub">Click to upload a featured image or video to server</span>
-                        </div>
-                        <div class="lw-banner-body">
-                            <h3>Reshape Your Future with AR/VR</h3>
-                            <p>Publish a featured image or video here to showcase it on the Customer Portal.</p>
-                            <span class="lw-banner-link">Add your latest work &rarr;</span>
-                        </div>
-                    </div>
-                `;
-            } else {
-                lwGrid.innerHTML = latestWorkItems.map(item => {
-                    const mediaUrl = item.previewUrl || item.thumbnailUrl || '../../Assets/Model_1.PNG';
-                    const isVideo = item.mediaType === 'video';
-                    return `
-                        <div class="lw-banner-card">
-                            <div class="lw-banner-media">
-                                ${isVideo
-                                    ? buildAdminVideoHtml(mediaUrl, item.thumbnailUrl)
-                                    : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(item.title)}">`}
-                            </div>
-                            <div class="lw-banner-body">
-                                <h3>${escapeHtml(item.title)}</h3>
-                                <p>${escapeHtml(item.description || 'Featured AR/VR showcase stored on server.')}</p>
-                                <div class="lw-banner-footer">
-                                    <span class="lw-banner-link">Published to Customer Latest Work</span>
-                                    <div style="display:flex;gap:0.5rem;">
-                                        <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('Latest Work')">Add New</button>
-                                        <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(item._id)}')">Delete</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
+        grid.querySelectorAll('[data-mongo-product="true"]').forEach(el => el.remove());
+        for (let i = catalogItems.length - 1; i >= 0; i--) {
+            grid.prepend(buildAdminProductCard(catalogItems[i]));
         }
     } catch (err) {
         console.warn('Could not load published models:', err.message);

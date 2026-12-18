@@ -1,6 +1,6 @@
 # Ather3D — Master System Architecture, Setup & API Manual
 
-> End-to-end platform for showcasing, commissioning, generating, and managing AR/VR 3D models, 2D blueprints, and spatial environments—powered by **Node.js, Express, MongoDB (Mongoose + GridFS), Vanilla HTML5/CSS3/ES6+, Three.js, Multi-Provider AI (Gemini / OpenAI / Claude / Ollama), Luma AI, and Unity Editor Automation**.
+> End-to-end platform for showcasing, commissioning, purchasing, delivering, generating, and managing AR/VR 3D models, 2D blueprints, and spatial environments—powered by **Node.js, Express, MongoDB (Mongoose + GridFS), MySQL (`ar_vr_payment`), Vanilla HTML5/CSS3/ES6+, Three.js, Multi-Provider AI (Gemini / OpenAI / Claude / Ollama), Luma AI, and Unity Editor Automation**.
 
 ---
 
@@ -8,7 +8,7 @@
 
 1. [Overview & Key Features](#1-overview--key-features)
 2. [System Architecture](#2-system-architecture)
-3. [Data Models & MongoDB Schemas](#3-data-models--mongodb-schemas)
+3. [Data Models, MongoDB Schemas & MySQL Payment Schema](#3-data-models-mongodb-schemas--mysql-payment-schema)
 4. [Core System Workflows](#4-core-system-workflows)
 5. [Unity 3D Automation Pipeline](#5-unity-3d-automation-pipeline)
 6. [Security Architecture & Gateways](#6-security-architecture--gateways)
@@ -23,17 +23,22 @@
 
 ## 1. Overview & Key Features
 
-**Ather3D** bridges 3D creators/administrators and customers inside a single unified server (`Backend/src/server.js`) that serves both the hardened REST API and static multi-page portals:
+**Ather3D** bridges 3D creators/administrators and customers inside a single unified server (`Backend/src/server.js`) that serves both the hardened REST API and static multi-page portals backed by dual persistence (**MongoDB** for catalog/users/requests/orders/GridFS media & deliverables, and **MySQL** for ACID payment ledgers):
 
 - **Customer Portal (`/customer`)**:
   - **Latest Work Showcase**: Featured full-width banner card loading MongoDB-published showcase images/videos (with fallback to static showcase).
   - **Latest 2D Models & 3D Models**: Auto-populating 3-column card grids streaming images and `.mp4` videos directly from MongoDB GridFS (`/api/media/:id`) with interactive `<video>` playback controls.
-  - **Custom AR/VR Request Pipeline**: Commission submission form (`fullName`, `workEmail`, `targetPlatform`, `specifications`, `blueprintFile` up to 50 MB) and live **My Requests** status tracker (`Pending` → `Accepted` → `InProgress` → `Completed` → `Delivered` / `Rejected`) showing admin notes and price quotes.
+  - **Cart-First Ordering & Custom Request Pipeline**: Clicking **Order Model** on catalog assets adds items to the **Shopping Cart (`/cart`)** for checkout and payment instead of placing unpaid orders directly. Customers can also submit custom AR/VR commissions (`fullName`, `workEmail`, `targetPlatform`, `specifications`, `blueprintFile` up to 50 MB) generating tracked `REQ-YYYY-XXXXXX` IDs.
+- **Shopping Cart & MySQL Payment Checkout (`/cart`)**:
+  - Manage item quantities, review line totals, and initiate secure payment checkout backed by HMAC-SHA256 signed payment intents and the **MySQL `ar_vr_payment`** database.
+  - Completed payments automatically convert cart items into tracked orders (`ORD-YYYY-XXXXXX`) and redirect cleanly into **Orders & Request History**.
+- **Orders & Request History (`/orders`)**:
+  - Unified customer history view sorted **newest-first** (`createdAt DESC`, `_id DESC`), showing generated Order IDs (`ORD-YYYY-XXXXXX`), linked Request IDs (`REQ-YYYY-XXXXXX`), payment statuses, and private 3D deliverable download buttons once fulfilled by an admin.
 - **Admin Dashboard (`/admin`)**:
   - **Latest Work Publisher**: Visual **Latest Work** banner card with **Add your latest work** click-to-upload modal and live preview/delete controls backed by MongoDB GridFS.
   - **Model Catalog & Media Manager**: Category tabs (`All Models`, `3D Models`, `2D Models`, `AR Assets`, `VR Environments`, `Digital Twins`), live media previews, and cascading Delete (removes both the `Product` record and its GridFS media chunks).
-  - **Incoming Project Requests Queue**: Review client briefs, download private blueprint uploads, accept/reject requests with price quotes and notes.
-  - **Account, Session & Security Center**: Profile editor, session telemetry view, and quick navigation to Customer Portal or Workspace.
+  - **Requests & Orders Operations Hub**: Dynamic tabbed hub combining **Incoming Requests** (`REQ-...`) and **Customer Orders & Delivery** (`ORD-...`), live search across IDs/clients/emails/items, status filter pills, **Deliver by ID** quick modal, and private 3D model delivery stored in MongoDB GridFS (`deliverables` bucket).
+  - **Account, Session & Security Center**: Profile editor, session telemetry view, and streamlined navigation to Customer Portal or AI Workspace.
 - **AI 3D Workspace (`/workspace`)**:
   - **3D AI Agent (Prompt → Unity CLI → WebGL)**: Multi-provider AI spatial compiler (`Gemini`, `OpenAI`, `Claude`, `Ollama`, or offline procedural templates) generates a validated `manifest.json`, builds a matching procedural `.glb` preview (`proceduralGlb.js`) with Three.js + OrbitControls, and compiles native Unity prefabs/materials/animations/scenes via batchmode CLI or live Editor inbox (`unityBridge.js`).
   - **Gemini Spatial Chat & Vision Inspector**: Conversational 3D shader/topology assistant with multi-model failover and multimodal render analysis (`topology`, `pbr`, `lighting`, `prompt`).
@@ -48,54 +53,55 @@
 ### 2.1 High-Level Component Topology
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────┐
-│                         Browser Client Layer                              │
-│                                                                           │
-│  Login / Sign-up / Reset   │   Customer Portal   │   Admin Dashboard      │
-│  (login.html, sign-up)     │   (Customer.html)   │   (Admin.html)         │
-│                            │                     │   AI Workspace + 3D    │
-└────────────────────────────┴──────────┬──────────┴────────────────────────┘
-                                        │  HTTP / JSON / Multipart / Range
-                                        ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                    Express.js Server (Port 5000)                          │
-│                                                                           │
-│  Security Gateways                                                        │
-│  ├── Helmet Security Headers & Content Security Policy (CSP)              │
-│  ├── CORS Origin Allow-list (ALLOWED_ORIGINS)                             │
-│  ├── Rate Limiters (Global: 200/15m · Auth: 20/15m)                       │
-│  ├── JWT Auth & RBAC (authenticate / requireRole('admin'))                │
-│  └── SSRF Filter (Luma CDN hostname allow-list + private IP block)        │
-│                                                                           │
-│  Application Modules (Backend/src/Modules/)                               │
-│  ├── /api/users     → Auth, JWT, profile, forgot/reset password           │
-│  ├── /api/products  → Catalog CRUD (Latest Work, 2D, 3D, AR, VR, Env)     │
-│  ├── /api/media     → MongoDB GridFS image/video upload & Range streaming │
-│  ├── /api/requests  → Custom commissions & Multer private uploads         │
-│  ├── /api/chat      → Gemini chat proxy, Vision audit & image proxy       │
-│  ├── /api/luma      → Luma AI async image/video generation                │
-│  └── /api/agent     → AI-to-Unity orchestrator, policy, runner & GLB      │
-│                                                                           │
-│  Static Serving                                                           │
-│  ├── / & /Front-end → HTML / CSS / ES Modules                             │
-│  └── /Assets        → Fallback images & avatars                           │
-└───────┬──────────────────────────┬─────────────────────────┬──────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                            Browser Client Layer                               │
+│                                                                               │
+│  Login / Sign-up / Reset │ Customer Portal, Cart & Orders │ Admin & Workspace │
+│  (login, sign-up, reset) │ (Customer, Cart, Orders.html)  │ (Admin, Workspace)│
+└──────────────────────────┴───────────────┬────────────────┴───────────────────┘
+                                           │  HTTP / JSON / Multipart / Range
+                                           ▼
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                       Express.js Server (Port 5000)                           │
+│                                                                               │
+│  Security Gateways                                                            │
+│  ├── Helmet Security Headers & Content Security Policy (CSP)                  │
+│  ├── CORS Origin Allow-list (ALLOWED_ORIGINS)                                 │
+│  ├── Rate Limiters (/api: 1000/15m excl. /media/ · Auth: 20/15m excl. GET)    │
+│  ├── JWT Auth & RBAC (authenticate / requireRole('admin'))                    │
+│  ├── HMAC-SHA256 Payment Intent Signing (PAYMENT_HMAC_SECRET)                 │
+│  └── SSRF Filter (Luma CDN hostname allow-list + private IP block)            │
+│                                                                               │
+│  Application Modules (Backend/src/Modules/)                                   │
+│  ├── /api/users     → Auth, JWT, profile, forgot/reset password               │
+│  ├── /api/products  → Catalog CRUD (Latest Work, 2D, 3D, AR, VR, Env)         │
+│  ├── /api/media     → MongoDB GridFS image/video upload & Range streaming     │
+│  ├── /api/requests  → Custom commissions (REQ-*) & Multer private uploads     │
+│  ├── /api/orders    → Order history (ORD-*), checkout & GridFS deliverables   │
+│  ├── /api/payments  → Payment intents, verification, webhooks & refunds       │
+│  ├── /api/chat      → Gemini chat proxy, Vision audit & image proxy           │
+│  ├── /api/luma      → Luma AI async image/video generation                    │
+│  └── /api/agent     → AI-to-Unity orchestrator, policy, runner & GLB          │
+│                                                                               │
+│  Static Serving                                                               │
+│  ├── /, /login, /signup, /customer, /cart, /orders, /admin, /workspace        │
+│  └── /Front-end & /Assets → HTML/CSS/ES Modules & fallback media              │
+└───────┬──────────────────────────┬─────────────────────────┬──────────────────┘
         │                          │                         │
         ▼                          ▼                         ▼
-┌───────────────────┐  ┌─────────────────────────┐  ┌───────────────────────┐
-│     MongoDB       │  │   External / Local AI   │  │   Unity Editor CLI    │
-│  (ar_vr_platform) │  │                         │  │   (6000.6.1f1)        │
-│                   │  │  • Google Gemini API    │  │                       │
-│  • Users          │  │  • OpenAI / Compatible  │  │  • Batch Mode         │
-│  • Products       │  │  • Anthropic Claude     │  │    (-executeMethod)   │
-│  • Requests       │  │  • Ollama (local LLM)   │  │  • Live Mode          │
-│  • AgentRuns      │  │  • Luma Labs API        │  │    (Aether3DInbox/)   │
-│  • AgentSteps     │  └─────────────────────────┘  └───────────────────────┘
-│  • Artifacts      │
-│  • media.files /  │
-│    media.chunks   │
-│    (GridFS)       │
-└───────────────────┘
+┌───────────────────┐  ┌───────────────────────┐  ┌─────────────────────────────┐
+│     MongoDB       │  │         MySQL         │  │   External AI & Unity CLI   │
+│ (ar_vr_platform)  │  │    (ar_vr_payment)    │  │                             │
+│                   │  │                       │  │  • Gemini / OpenAI / Claude │
+│ • Users           │  │ • payment_intents     │  │  • Ollama (local LLM)       │
+│ • Products        │  │ • payment_intent_items│  │  • Luma Labs API            │
+│ • Requests        │  │ • payment_attempts    │  │  • Unity Editor 6000.6.1f1  │
+│ • Orders          │  │ • payment_transactions│  │    - Batch (-executeMethod) │
+│ • AgentRuns/Steps │  │ • payment_refunds     │  │    - Live (Aether3DInbox/)  │
+│ • GridFS media    │  │ • payment_gateway_    │  └─────────────────────────────┘
+│ • GridFS          │  │   events & audit_logs │
+│   deliverables    │  │ • Views & 60s Sweeper │
+└───────────────────┘  └───────────────────────┘
 ```
 
 ### 2.2 Architectural Data-Flow Diagram (Mermaid)
@@ -103,8 +109,8 @@
 ```mermaid
 flowchart TD
     subgraph ClientLayer["Frontend Client Layer (Vanilla HTML/CSS/ES Modules + Three.js)"]
-        A1["Customer Portal<br>(Customer.html)"]
-        A2["Admin Dashboard<br>(Admin.html)"]
+        A1["Customer Portal, Cart & Orders<br>(Customer / Cart / Orders.html)"]
+        A2["Admin Operations Dashboard<br>(Admin.html)"]
         A3["AI 3D Workspace<br>(Workspace.html)"]
         A4["Auth Pages<br>(login / sign-up / reset-password)"]
     end
@@ -112,36 +118,37 @@ flowchart TD
     subgraph SecurityGateways["API Gateway & Security Layer (Express.js)"]
         G1["Helmet CSP & Security Headers"]
         G2["CORS Filter (ALLOWED_ORIGINS)"]
-        G3["Rate Limiter (Global 200/15m | Auth 20/15m)"]
+        G3["Rate Limiter (/api 1000/15m | Auth 20/15m)"]
         G4["JWT Auth + requireRole RBAC"]
-        G5["SSRF Proxy Guard & Command Hash Policy"]
+        G5["HMAC-SHA256 Signing, SSRF Guard & Command Policy"]
     end
 
     subgraph BackendModules["Backend Modules (Backend/src/Modules/)"]
-        M1["User Module"]
-        M2["Product Module"]
-        M3["Media Module (GridFS)"]
-        M4["Request Module"]
-        M5["Chat & Luma Modules"]
-        M6["Agent Module (Unity Pipeline)"]
+        M1["User & Product Modules"]
+        M2["Media Module (GridFS Showcase)"]
+        M3["Request & Order Modules (REQ / ORD / Deliverables)"]
+        M4["Payment Module (Intents, Verify, Webhook, Refund)"]
+        M5["Chat, Luma & Agent Modules"]
     end
 
-    subgraph Persistence["Storage & Execution"]
-        DB[("MongoDB<br>ar_vr_platform + GridFS media bucket")]
+    subgraph Persistence["Dual Database Storage & Execution"]
+        MDB[("MongoDB<br>ar_vr_platform + GridFS (media & deliverables)")]
+        SQL[("MySQL<br>ar_vr_payment (7 Tables + 2 Views)")]
         FS[("Private Disk<br>Backend/uploads/ & jobs/")]
         UNITY["Unity Editor (Batch CLI / LiveBridge.cs)"]
     end
 
     ClientLayer --> SecurityGateways
     SecurityGateways --> BackendModules
-    M1 & M2 & M3 & M4 & M6 --> DB
-    M4 & M6 --> FS
-    M6 --> UNITY
+    M1 & M2 & M3 & M5 --> MDB
+    M3 & M4 --> SQL
+    M3 & M5 --> FS
+    M5 --> UNITY
 ```
 
 ---
 
-## 3. Data Models & MongoDB Schemas
+## 3. Data Models, MongoDB Schemas & MySQL Payment Schema
 
 ### 3.1 `User` (`Backend/src/Modules/User/user.model.js`)
 | Field | Type | Constraints / Notes |
@@ -171,13 +178,14 @@ flowchart TD
 | `status` | Enum | `"draft"` (default) \| `"published"` |
 | `createdBy` | ObjectId → `User` | Derived from JWT `req.user._id` |
 
-### 3.3 `Media` GridFS Bucket (`media.files` & `media.chunks`)
-- Stores binary images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.avif`) and videos (`.mp4`, `.webm`, `.mov`, `.m4v`, up to 100 MB) in 255 KB chunks with no 16 MB BSON document cap.
-- `metadata` stores `{ contentType, originalName, uploadedBy, kind }`.
+### 3.3 MongoDB GridFS Buckets (`media` & `deliverables`)
+- **`media` (`media.files` & `media.chunks`)**: Stores public showcase images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.avif`) and videos (`.mp4`, `.webm`, `.mov`, `.m4v`, up to 100 MB) in 255 KB chunks with HTTP `Range` support.
+- **`deliverables` (`deliverables.files` & `deliverables.chunks`)**: Stores private 3D deliverable packages uploaded by admins for specific customer orders (`ORD-...` / `REQ-...`). Never mounted statically; streamed only via RBAC-checked `GET /api/orders/:identifier/delivery/download`.
 
 ### 3.4 `Request` (`Backend/src/Modules/Request/request.model.js`)
 | Field | Type | Notes |
 |---|---|---|
+| `requestId` | String | Human-readable unique identifier (`REQ-YYYY-XXXXXX`) |
 | `user` | ObjectId → `User` | Customer who submitted the request |
 | `fullName` / `workEmail` | String | Contact info |
 | `targetPlatform` | String | `meta-quest`, `apple-vision`, `mobile-ar`, `webxr`, `other` |
@@ -186,10 +194,46 @@ flowchart TD
 | `status` | Enum | `Pending` (default), `Accepted`, `InProgress`, `Completed`, `Delivered`, `Rejected` |
 | `adminNote` / `quotedPrice` | String / Number | Admin review note and optional quoted price (`min: 0`) |
 
-### 3.5 AI Agent Models (`AgentRun`, `AgentStep`, `Artifact`)
+### 3.5 `Order` (`Backend/src/Modules/Order/order.model.js`)
+| Field | Type | Notes |
+|---|---|---|
+| `orderId` | String | Human-readable unique order ID (`ORD-YYYY-XXXXXX`) |
+| `user` | ObjectId → `User` | Owning customer |
+| `product` / `request` | ObjectId | Linked `Product` (catalog purchase) or `Request` (`REQ-YYYY-XXXXXX` commission) |
+| `quantity` | Number | Item quantity ordered (`min: 1`) |
+| `amount` | Number | Total line/order price |
+| `status` | Enum | Order lifecycle state (e.g. `Placed`, `InProgress`, `Delivered`, `Cancelled`) |
+| `paymentStatus` | String | Payment settlement state synchronized from MySQL `ar_vr_payment` |
+| `paymentId` / `transactionId` | String | Cross-database reference IDs linking MongoDB `Order` to MySQL payment records |
+| `delivery` | Object | Metadata for private GridFS `deliverables` bucket (`fileId`, `fileName`, `deliveredAt`, `deliveredBy`) |
+
+### 3.6 AI Agent Models (`AgentRun`, `AgentStep`, `Artifact`)
 - **`AgentRun`**: Tracks `userId`, `jobId`, `prompt`, `provider`, `providerUsed`, `model`, `status` (`QUEUED`, `RUNNING`, `AWAITING_APPROVAL`, `COMPLETED`, `FAILED`, `CANCELLED`), `stepCount`, `currentStepId`, `messages[]`, `modelOutput` (`glbUrl`, `unityMode`, `prefabPath`, `scenePath`, `assetFolder`, `summary`), and `error`.
 - **`AgentStep`**: Tracks `runId`, `index`, `tool` (`plan_model`, `build_model_unity`, `open_in_unity`), `args`, `reason`, `risk` (`LOW` | `MEDIUM` | `HIGH`), `command`, `execSpec`, `commandHash` (SHA-256), `cwd`, `status` (`PROPOSED`, `APPROVED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `DENIED`), `exitCode`, `outputTail`, and `artifacts[]`.
 - **`Artifact`**: Tracks `runId`, `stepId`, `kind` (`manifest`, `glb`, `unity-asset`, `log`, `image`), `fileName`, `filePath`, `fileSize`, and `mimeType`.
+
+### 3.7 MySQL Payment Database (`ar_vr_payment` — `Backend/src/Modules/Payment/ar_vr_payment.sql`)
+
+Managed via a `mysql2/promise` connection pool (`Backend/src/config/mysql.js`) with an automatic **60-second expiry sweeper** for stale pending intents:
+
+| Object | Kind | Purpose |
+|---|---|---|
+| `payment_intents` | Table | Master payment session header, customer reference, total amount, currency, HMAC verification state, and lifecycle status |
+| `payment_intent_items` | Table | Normalized cart/product/request line items tied to each payment intent (`quantity`, unit/line pricing, product/request references) |
+| `payment_attempts` | Table | Individual gateway payment attempt records per intent |
+| `payment_transactions` | Table | Verified financial settlement records (`transactionId`, gateway status, timestamps) |
+| `payment_refunds` | Table | Admin-initiated full or partial refund entries linked to transactions |
+| `payment_gateway_events` | Table | Recorded external/webhook gateway event payloads for idempotency & traceability |
+| `payment_audit_logs` | Table | Immutable audit trail capturing payment state transitions and administrative actions |
+| `v_payment_overview` | SQL View | Consolidated reporting view joining payment intents, item counts, and transaction settlement status |
+| `v_revenue_daily` | SQL View | Daily aggregated revenue summary across completed transactions |
+
+> **Inspecting All Orders & Payments in MySQL:**
+> ```sql
+> USE ar_vr_payment;
+> SELECT * FROM v_payment_overview ORDER BY created_at DESC;
+> SELECT * FROM v_revenue_daily;
+> ```
 
 ---
 
@@ -224,10 +268,10 @@ sequenceDiagram
     API->>DB: Update bcrypt password hash & clear reset fields
 ```
 
-### 4.2 Commission Request Status Lifecycle
+### 4.2 Commission Request & Order Status Lifecycle
 
 ```text
-  Submit Request (Customer)
+  Submit Request (Customer → REQ-YYYY-XXXXXX)
             │
             ▼
        ┌─────────┐
@@ -239,10 +283,10 @@ sequenceDiagram
 ┌──────────┐  ┌──────────┐
 │ Accepted │  │ Rejected │
 └────┬─────┘  └──────────┘
-     │
+     │  (Creates/links ORD-YYYY-XXXXXX & syncs payment state)
      ▼
 ┌────────────┐     ┌───────────┐     ┌───────────┐
-│ InProgress │ ──► │ Completed │ ──► │ Delivered │
+│ InProgress │ ──► │ Completed │ ──► │ Delivered │  (Private GridFS deliverable attached)
 └────────────┘     └───────────┘     └───────────┘
 ```
 
@@ -265,7 +309,38 @@ sequenceDiagram
 
 - **Gemini Text Chat (`POST /api/chat`)**: Routes prompts through a fallback model chain (`gemini-3.6-flash` → `gemini-flash-latest` → `gemini-3.5-flash` → `gemini-3.5-flash-lite`) if a model returns `429` or `503`.
 - **Gemini Vision (`POST /api/chat/analyze-image`)**: Evaluates base64 renders for `topology`, `pbr`, `lighting`, or `prompt` generation.
-- **Luma Async Generation (`POST /api/luma/generations` + `GET /api/luma/generations/:id`)**: Starts a Luma job (`uni-1` / `ray-3.2`) and polls until `state: "completed"`, returning a normalized media URL.
+- **Luma Async Generation (`POST /api/luma/generations` + `GET /api/luma/generations/:id`)**: Starts a Luma job (`uni-1`, `ray-3.2`) and polls until `state: "completed"`, returning a normalized media URL.
+
+### 4.5 Shopping Cart, MySQL Payment Gateway & Order History Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer
+    participant Catalog as Customer.html / Cart.html
+    participant PayAPI as /api/payments/*
+    participant OrderAPI as /api/orders/*
+    participant MySQL as MySQL (ar_vr_payment)
+    participant Mongo as MongoDB (Orders)
+
+    Client->>Catalog: Click "Order Model" → Adds item to Cart (/cart)
+    Client->>Catalog: Review quantities & click "Proceed to Checkout"
+    Catalog->>PayAPI: POST /api/payments/create-intent (items)
+    PayAPI->>MySQL: Insert payment_intents + payment_intent_items + audit log
+    PayAPI-->>Catalog: Return paymentId & HMAC-SHA256 signature
+    Client->>PayAPI: POST /api/payments/verify (paymentId, signature, method)
+    PayAPI->>MySQL: Record payment_attempts, payment_transactions & audit log
+    PayAPI->>Mongo: Create Order(s) (ORD-YYYY-XXXXXX, paymentStatus, paymentId, transactionId)
+    PayAPI-->>Catalog: Confirmed → Clear Cart & redirect to /orders (newest-first)
+```
+
+- Direct catalog/commission order helpers (`syncDirectOrdersToMySQL` in `order.controller.js`) also synchronize direct orders into `ar_vr_payment` so MySQL remains an authoritative ledger across every order path.
+
+### 4.6 Private ID-Based 3D Model Delivery (`/admin` → `/orders`)
+
+1. Admin opens **Requests & Orders Operations** in `/admin` (or clicks **Deliver by ID**), selects or enters any target `ORD-YYYY-XXXXXX` or `REQ-YYYY-XXXXXX` identifier, and uploads the final 3D package (`.glb`, `.gltf`, `.zip`, `.fbx`, `.obj`, etc.).
+2. `POST /api/orders/:identifier/deliver` saves the binary asset into MongoDB's private **`deliverables` GridFS bucket** and updates the order status to `Delivered`.
+3. On `/orders`, the owning customer sees the updated status and a **Download** button that calls `GET /api/orders/:identifier/delivery/download`. Only the owning customer and admins can download the file (`403 FORBIDDEN` for all other users).
 
 ---
 
@@ -303,12 +378,14 @@ Workspace (3D AI Agent tab) ──► POST /api/agent/runs { prompt, provider, m
 |---|---|
 | **Helmet & CSP** | `Backend/src/server.js`: `connectSrc: ["'self'"]`, CDN allowlists (`cdnjs.cloudflare.com`, `cdn.jsdelivr.net`, `fonts.googleapis.com`), Luma `mediaSrc`, `objectSrc: ["'none'"]`, `frameSrc: ["'none'"]` |
 | **CORS** | Restricted to `ALLOWED_ORIGINS` (`http://localhost:5000` default) |
-| **Rate Limiting** | Global: `200 req / 15 min` · Auth (`/api/users/*`): `20 req / 15 min` |
+| **Rate Limiting** | API limiter scoped to `/api`: `1000 req / 15 min` (skips `/media/` streams) · Auth limiter (`/api/users/*`): `20 req / 15 min` (skips `GET` requests) |
 | **JWT & RBAC** | `authenticate.js`: Verifies Bearer JWT (`8h` expiry) and attaches live `User` from DB; `requireRole("admin")` enforces admin privileges |
-| **Agent Policy & Hashing** | `agent.policy.js` & `agent.orchestrator.js`: Computes SHA-256 `commandHash` over `(execSpec, command, cwd)` and executes via `spawn(..., { shell: false })` with `JWT_SECRET`, `GEMINI_API_KEY`, and `LUMA_API_KEY` stripped from child env |
+| **Payment Integrity** | `payment.controller.js`: Signs and verifies payment intents with HMAC-SHA256 (`PAYMENT_HMAC_SECRET`) alongside MySQL audit logs & parameterized queries (`mysql2`) |
+| **Private Deliverables** | GridFS `deliverables` bucket is never exposed statically; `/api/orders/:identifier/delivery/download` validates order ownership or admin role |
+| **Agent Policy & Hashing** | `agent.policy.js` & `agent.orchestrator.js`: Computes SHA-256 `commandHash` over `(execSpec, command, cwd)` and executes via `spawn(..., { shell: false })` with sensitive secrets stripped from child env |
 | **SSRF Protection** | `/api/chat/proxy-image`: Allows only `storage.cdn-luma.com`, `cdn.lumalabs.ai`, `assets.lumalabs.ai`, `storage.lumalabs.ai` and blocks private/loopback IP ranges |
 | **Open Redirect Defense** | `Front-end/Login/login.js`: Validates `?next=` so only single-leading-slash relative paths are accepted (blocks `//evil.com` and `javascript:...`) |
-| **XSS Prevention** | `toast.js`, `login.js`, `reset-password.js`, `Customer.js`, `Admin.js` use `escapeHtml()` / `textContent` and validate media URL protocols (`http:`, `https:`, `/`, `../`) |
+| **XSS Prevention** | `toast.js`, `login.js`, `reset-password.js`, `Customer.js`, `Cart.js`, `Orders.js`, `Admin.js` use `escapeHtml()` / `textContent` and validate media URL protocols |
 | **Data Masking & Private Disk** | `User.password` & `Product.assetKey` have `select: false`; `Backend/uploads/` is never statically mounted |
 
 ---
@@ -318,17 +395,18 @@ Workspace (3D AI Agent tab) ──► POST /api/agent/runs { prompt, provider, m
 - **Admin Panel (`Admin.css`) & AI Workspace (`Workspace.css`)** — **Sky Blue & White** theme:
   - Primary Sky: `#0284C7` (hover `#0369A1`, light `#38BDF8`, subtle `#E0F2FE`, accent `#0EA5E9`)
   - Canvas & Cards: `#FFFFFF` surfaces with `#E2E8F0` borders and `#0F172A` / `#64748B` typography
-- **Customer Portal (`Customer.css`)**:
-  - Single full-width featured banner grid for **Latest Work** (`#work .grid-3` with `auto-fit`)
-  - Compact 3-column catalog grids for **Latest 2D Models** & **3D Models** (`.grid-3` with `repeat(auto-fill, minmax(320px, 1fr))`) so 1, 2, or N uploaded items maintain uniform card width
+  - **Requests & Orders Operations Hub**: Dynamic tabs (**Incoming Requests** / **Customer Orders & Delivery**), live KPI counters, ID/keyword search bar, status filter pills, and clean action buttons without decorative icon clutter.
+- **Customer Portal, Cart & Orders (`Customer.css`, `Cart.css`, `Orders.css`)**:
+  - **Centered Minimal Navbar** (`customerShared.js`): Clean single-line navigation aligned cleanly in the center with smooth page transitions between `/customer`, `/cart`, and `/orders`.
+  - Single full-width featured banner grid for **Latest Work** (`#work .grid-3` with `auto-fit`) and compact 3-column catalog grids for **Latest 2D Models** & **3D Models** (`repeat(auto-fill, minmax(320px, 1fr))`).
 - **Auth Pages (`login.css`, `sign-up.css`)**:
-  - Full-bleed dark backdrop (`/Assets/Anime1.jpeg` with `#0b1120` fallback) and solid `#0f172a` blurred modal overlay (`backdrop-filter: blur(8px)`)
+  - Full-bleed dark backdrop (`/Assets/Anime1.jpeg` with `#0b1120` fallback) and solid `#0f172a` blurred modal overlay (`backdrop-filter: blur(8px)`).
 
 ---
 
 ## 8. Tech Stack & Project Structure
 
-**Packages (`package.json`)**: `express`, `mongoose`, `bcryptjs`, `jsonwebtoken`, `dotenv`, `cors`, `helmet`, `express-rate-limit`, `multer`, `nodemailer`, and `nodemon` (`devDependencies`).
+**Packages (`package.json`)**: `express`, `mongoose`, `mysql2`, `bcryptjs`, `jsonwebtoken`, `dotenv`, `cors`, `helmet`, `express-rate-limit`, `multer`, `nodemailer`, and `nodemon` (`devDependencies`).
 
 ```text
 Major/ (local runtime directory: C:\MajorApp)
@@ -339,7 +417,9 @@ Major/ (local runtime directory: C:\MajorApp)
 │   ├── uploads/                         # Private blueprint & Unity job directory (gitignored)
 │   └── src/
 │       ├── server.js                    # Express server, CSP, CORS, rate limiters & routes
-│       ├── config/db.js                 # MongoDB Mongoose connection
+│       ├── config/
+│       │   ├── db.js                    # MongoDB Mongoose connection
+│       │   └── mysql.js                 # MySQL pool (ar_vr_payment) & 60s expiry sweeper
 │       ├── middleware/
 │       │   ├── authenticate.js          # JWT verify + requireRole
 │       │   └── errorHandler.js          # Unified error formatting
@@ -351,12 +431,14 @@ Major/ (local runtime directory: C:\MajorApp)
 │           ├── Product/                 # product.model.js, product.controller.js, product.routes.js
 │           ├── Media/                   # media.controller.js (GridFS), media.routes.js
 │           ├── Request/                 # request.model.js, request.controller.js, request.routes.js
+│           ├── Order/                   # order.model.js, order.controller.js, order.routes.js
+│           ├── Payment/                 # ar_vr_payment.sql, payment.controller.js, payment.routes.js
 │           ├── Chat/                    # chat.routes.js (Gemini chat, Vision & SSRF proxy)
 │           ├── Luma/                    # luma.routes.js (Luma status, create, poll)
 │           └── Agent/                   # orchestrator, policy, runner, unityBridge, tools/(aiPlanner, proceduralGlb)
 ├── Front-end/
 │   ├── Admin/                           # Admin.html/.css/.js, Workspace.html/.css/.js
-│   ├── Customer/                        # Customer.html/.css/.js
+│   ├── Customer/                        # Customer.html/.css/.js, Cart.html/.css/.js, Orders.html/.css/.js, customerShared.js
 │   ├── Login/                           # login.html/.css/.js, sign-up.html/.css/.js, reset-password.html/.js
 │   └── shared/                          # api.js, auth.js, guard.js, tokens.css, ui/toast.js
 ├── Unity/Assets/Editor/Aether3D/        # ModelBuilder.cs, LiveBridge.cs, ManifestModels.cs
@@ -373,14 +455,15 @@ Major/ (local runtime directory: C:\MajorApp)
 
 ### 9.1 Installation & First Run
 
-> **Windows + OneDrive Note:** Keep `node_modules` and runtime execution in a local non-OneDrive folder such as `C:\MajorApp` to prevent OneDrive sync locks.
+> **Windows + OneDrive Note:** Keep `node_modules` and runtime execution in a local non-OneDrive folder such as `C:\MajorApp` (or ensure `mysql2` and dependencies are installed cleanly) to prevent OneDrive sync locks.
 
 ```powershell
 cd C:\MajorApp
 npm install
 net start MongoDB
-node Backend/src/scripts/seedAdmin.js   # First-time admin setup only
-node Backend/src/server.js              # Production/standard start (or: npm run dev)
+mysql -u root -p < Backend/src/Modules/Payment/ar_vr_payment.sql   # First-time MySQL payment schema setup
+node Backend/src/scripts/seedAdmin.js                              # First-time admin setup only
+node Backend/src/server.js                                         # Standard start (or: npm run dev)
 ```
 
 *(Optional)* Copy `Unity/Assets/Editor/Aether3D/*.cs` into `<UnityProject>\Assets\Editor\Aether3D\` for native Unity builds.
@@ -395,6 +478,10 @@ node Backend/src/server.js              # Production/standard start (or: npm run
 | `NODE_ENV` | — | `development` | `production` hides `devResetUrl`; `development` displays clickable reset link in modal |
 | `APP_URL` | — | `http://localhost:5000` | Base URL for password reset emails/links |
 | `MONGO_URI` | **Yes** | — | MongoDB URI (`mongodb://127.0.0.1:27017/ar_vr_platform`) |
+| `MYSQL_HOST` / `MYSQL_PORT` | Payments | `127.0.0.1` / `3306` | MySQL server host & port |
+| `MYSQL_USER` / `MYSQL_PASSWORD` | Payments | `root` / `<password>` | MySQL credentials for payment ledger pool |
+| `MYSQL_DATABASE` | Payments | `ar_vr_payment` | Target MySQL payment schema |
+| `PAYMENT_HMAC_SECRET` | Payments | — | Secret key used to sign/verify payment intents with HMAC-SHA256 |
 | `JWT_SECRET` | **Yes** | — | Signing key for 8h JWT tokens (server refuses to start if unset) |
 | `ALLOWED_ORIGINS` | — | `http://localhost:5000` | Comma-separated CORS origins |
 | `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed | — | Admin account credentials used by `seedAdmin.js` |
@@ -423,13 +510,15 @@ node Backend/src/server.js              # Production/standard start (or: npm run
 | `/login` | Public | Customer / Admin login + Forgot Password modal |
 | `/signup` | Public | Customer sign-up |
 | `/Login/reset-password.html?token=...` | Public | Set new password from reset token |
-| `/customer` | Authenticated | Customer portal (Latest Work, 2D Models, 3D Models, Request Form, My Requests) |
-| `/admin` | Admin | Admin dashboard (Latest Work publisher, Catalog manager, Request queue) |
+| `/customer` | Authenticated | Customer portal (Latest Work, 2D Models, 3D Models, Request Form) |
+| `/cart` | Authenticated | Shopping cart & MySQL payment checkout gateway |
+| `/orders` | Authenticated | Customer Orders & Request History (newest-first, IDs, private downloads) |
+| `/admin` | Admin | Admin dashboard (Latest Work publisher, Catalog manager, Requests & Orders Operations Hub) |
 | `/workspace` | Admin | AI Workspace (3D AI Agent, Gemini Chat, Luma Studio, Vision Inspector) |
-| `/api/health` | Public | JSON health status |
+| `/api/health` | Public | JSON health status including live `mysql` connectivity flag |
 
-- **Customer**: Signs up at `/signup`; can browse catalog, submit requests, and track status.
-- **Admin**: Created only via `seedAdmin.js`; full access to `/admin`, `/workspace`, GridFS media uploads, catalog CRUD, queue decisions, AI, and Unity automation.
+- **Customer**: Signs up at `/signup`; browses catalog, adds models to Cart, completes checkout via Payment Gateway, submits custom `REQ-...` commissions, tracks orders newest-first in `/orders`, and downloads private deliverables.
+- **Admin**: Created only via `seedAdmin.js`; full access to `/admin`, `/workspace`, GridFS media uploads, catalog CRUD, order/request queue management, private `ORD-...`/`REQ-...` deliveries, payment overview/refunds, AI tools, and Unity automation.
 
 ---
 
@@ -441,7 +530,7 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 ### 11.1 Health
 - **`GET /api/health`** *(Public)* → `200 OK`:
   ```json
-  { "success": true, "message": "Ather3D API is running", "timestamp": "2026-12-15T08:50:00.000Z" }
+  { "success": true, "message": "Ather3D API is running", "mysql": true, "timestamp": "2026-12-18T10:00:00.000Z" }
   ```
 
 ### 11.2 Users (`/api/users`)
@@ -471,7 +560,7 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
     "title": "Sci-Fi Rover 3D",
     "category": "3D Model",
     "description": "Animated rover showcase",
-    "price": 0,
+    "price": 1500,
     "previewUrl": "/api/media/6b20...",
     "thumbnailUrl": "/api/media/6b21...",
     "mediaType": "video",
@@ -485,12 +574,30 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 - **`DELETE /api/products/:id`** *(Admin)* — Deletes product and cascades deletion to linked `mediaFileId` / `thumbnailFileId` in GridFS.
 
 ### 11.5 Custom Requests (`/api/requests`)
-- **`POST /api/requests`** *(Authenticated)* — `multipart/form-data`: `fullName`, `workEmail`, `targetPlatform`, `specifications`, optional `blueprintFile` (max 50 MB) → `201`.
-- **`GET /api/requests/mine`** *(Authenticated)* → `200`: `{ success, count, requests }`.
+- **`POST /api/requests`** *(Authenticated)* — `multipart/form-data`: `fullName`, `workEmail`, `targetPlatform`, `specifications`, optional `blueprintFile` (max 50 MB) → `201` (assigns `REQ-YYYY-XXXXXX`).
+- **`GET /api/requests/mine`** *(Authenticated)* → `200`: `{ success, count, requests }` (newest-first).
 - **`GET /api/requests`** *(Admin)* — Query: `page`, `limit`, `status` → `200`: `{ success, total, page, limit, requests }`.
 - **`PATCH /api/requests/:id/status`** *(Admin)* — Body: `{ "status": "Accepted", "adminNote": "...", "quotedPrice": 7500 }` → `200`.
 
-### 11.6 AI Chat, Luma & Unity Agent *(All Admin Only)*
+### 11.6 Orders & Private Delivery (`/api/orders`)
+- **`POST /api/orders`** *(Authenticated)* — Direct single-item/commission order creation; syncs ledger entry to MySQL (`syncDirectOrdersToMySQL`).
+- **`POST /api/orders/checkout`** *(Authenticated)* — Creates orders from cart items (`quantity`, `amount`) and links settlement records.
+- **`GET /api/orders/mine`** *(Authenticated)* → `200`: `{ success, orders }` sorted newest-first (`{ createdAt: -1, _id: -1 }`).
+- **`GET /api/orders`** *(Admin)* → `200`: `{ success, orders }` across all customers sorted newest-first.
+- **`POST /api/orders/:identifier/deliver`** *(Admin)* — `multipart/form-data` deliverable file; `:identifier` accepts MongoDB ID, `ORD-YYYY-XXXXXX`, or `REQ-YYYY-XXXXXX`. Stores file in private GridFS **`deliverables`** bucket and marks order `Delivered`.
+- **`GET /api/orders/:identifier/delivery/download`** *(Owner or Admin)* — Streams the private delivered 3D package (`403 FORBIDDEN` to non-owners).
+- **`PATCH /api/orders/:id/status`** *(Admin)* — Updates order status (`Placed`, `InProgress`, `Delivered`, `Cancelled`).
+
+### 11.7 Payments — MySQL Gateway (`/api/payments`)
+- **`POST /api/payments/create-intent`** *(Authenticated)* — Creates an HMAC-SHA256 signed payment intent and writes `payment_intents` + `payment_intent_items` + `payment_audit_logs` in MySQL `ar_vr_payment`.
+- **`POST /api/payments/verify`** *(Authenticated)* — Verifies HMAC signature & payment completion, logs `payment_attempts` + `payment_transactions` in MySQL, and creates/updates MongoDB `Order` records.
+- **`POST /api/payments/webhook`** *(Gateway Webhook)* — Handles external gateway notifications into `payment_gateway_events` and reconciles payment status.
+- **`GET /api/payments/mine`** *(Authenticated)* — Lists the authenticated user's payment history from MySQL.
+- **`GET /api/payments`** *(Admin)* — Lists all payment records (`v_payment_overview`) and gateway ledger details.
+- **`GET /api/payments/:paymentId`** *(Owner or Admin)* — Returns full payment intent, items, attempts, and transaction details.
+- **`POST /api/payments/:paymentId/refund`** *(Admin)* — Initiates refund recording into `payment_refunds` and audit logs.
+
+### 11.8 AI Chat, Luma & Unity Agent *(All Admin Only)*
 - **`POST /api/chat`** — Body: `{ "prompt" | "message" | "contents", "model" }` → `200`: `{ success, reply, modelUsed }`.
 - **`POST /api/chat/analyze-image`** — Body: `{ "image": "<base64>", "mimeType", "prompt", "task": "topology|pbr|lighting|prompt" }` → `200`.
 - **`POST /api/chat/proxy-image`** — Body: `{ "url": "https://storage.cdn-luma.com/..." }` → `200`: `{ success, dataUrl, base64, contentType }`.
@@ -502,7 +609,7 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 - **`POST /api/agent/runs/:id/retry`**, **`POST /api/agent/runs/:id/cancel`**, **`POST /api/agent/runs/:id/open-unity`**.
 - **`GET /api/agent/artifacts/:artifactId`** — Streams `manifest.json` or `model.glb` for run owner.
 
-### 11.7 Standard Error Format & Codes
+### 11.9 Standard Error Format & Codes
 ```json
 { "success": false, "code": "AUTH_REQUIRED", "message": "Authentication token required" }
 ```
@@ -513,7 +620,7 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 ## 12. Testing & Troubleshooting
 
 ### Running the Master Test Suite
-Ensure MongoDB and the Express server are running, then run:
+Ensure MongoDB, MySQL (`ar_vr_payment`), and the Express server are running, then run:
 ```powershell
 cd C:\MajorApp
 node Backend/src/scripts/test_everything.js
@@ -522,7 +629,9 @@ Covers health checks, all HTML pages & Helmet CSP headers, Admin/Customer auth, 
 
 ### Common Troubleshooting
 - **`MongoDB connection failed (ECONNREFUSED / EACCES)`**: Start MongoDB (`net start MongoDB`) and verify `MONGO_URI` in `.env`.
+- **`Cannot find module 'mysql2/promise'`**: Run `npm install` in the active working directory (`C:\MajorApp` or workspace root) so `mysql2` is installed in `node_modules`.
+- **MySQL connection or `ar_vr_payment` missing (`mysql: false` in `/api/health`)**: Confirm MySQL service is running, verify `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE=ar_vr_payment` in `.env`, and import `Backend/src/Modules/Payment/ar_vr_payment.sql`.
 - **`Port 5000 already in use (EADDRINUSE)`**: Terminate the existing Node process (`Get-NetTCPConnection -LocalPort 5000`) or change `PORT` in `.env`.
-- **`429 Too many login attempts`**: Auth limiter caps `/api/users/*` at 20 requests per 15 minutes per IP; wait 15 minutes or restart the server during local testing.
+- **`429 Too many requests`**: Auth limiter caps non-GET `/api/users/*` requests at 20 per 15 minutes; general `/api` routes allow 1000 requests per 15 minutes (excluding `/media/` streams).
 - **Password reset email not arriving**: Set `SMTP_USER` and a Google App Password in `SMTP_PASS` inside `.env` (or use `NODE_ENV=development` for local in-modal reset links) and ensure the target email is signed up in MongoDB.
 - **Unity build issues**: Verify `UNITY_EDITOR_PATH` and `UNITY_PROJECT_PATH`, confirm `Assets/Editor/Aether3D/*.cs` compiles cleanly without Console errors, and inspect `GET /api/agent/health`.

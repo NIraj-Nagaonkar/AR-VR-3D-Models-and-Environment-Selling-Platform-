@@ -80,7 +80,8 @@ async function runTests() {
       "/Login/reset-password.html",
       "/Customer/Customer.html",
       "/Admin/Admin.html",
-      "/Admin/Workspace.html",
+      "/Admin/AiAgent.html",
+      "/Customer/Workspace.html",
     ];
 
     for (const page of pages) {

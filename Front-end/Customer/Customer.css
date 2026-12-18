@@ -442,11 +442,6 @@ header {
     gap: 40px;
 }
 
-/* Keep Latest Work as a single full-width featured card */
-#work .grid-3 {
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-}
-
 .model-meta-row {
     display: flex;
     flex-wrap: wrap;
@@ -485,13 +480,19 @@ header {
 }
 
 .card img,
-.card video {
+.card video,
+.card model-viewer {
     width: 100%;
     height: 220px;
     object-fit: cover;
     display: block;
     flex-shrink: 0;
     cursor: pointer;
+}
+
+.card model-viewer {
+    background: #f1f5f9;
+    cursor: grab;
 }
 
 .card-content {

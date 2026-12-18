@@ -289,7 +289,9 @@ const createOrder = async (req, res, next) => {
       product: product._id,
       title: product.title,
       category: product.category || "3D Model",
-      previewUrl: product.previewUrl || product.thumbnailUrl || "",
+      previewUrl: product.mediaType === "model"
+        ? (product.thumbnailUrl || "")
+        : (product.previewUrl || product.thumbnailUrl || ""),
       mediaType: product.mediaType || "image",
       amount: typeof product.price === "number" ? product.price : 0,
       status: "Placed",
@@ -357,7 +359,9 @@ const checkoutCart = async (req, res, next) => {
         product: product._id,
         title: product.title,
         category: product.category || "3D Model",
-        previewUrl: product.previewUrl || product.thumbnailUrl || "",
+        previewUrl: product.mediaType === "model"
+          ? (product.thumbnailUrl || "")
+          : (product.previewUrl || product.thumbnailUrl || ""),
         mediaType: product.mediaType || "image",
         quantity: qty,
         amount: unitPrice * qty,

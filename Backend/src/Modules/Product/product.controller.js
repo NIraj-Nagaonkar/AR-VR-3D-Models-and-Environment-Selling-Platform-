@@ -60,7 +60,7 @@ const createProduct = async (req, res, next) => {
       previewUrl,
       assetKey,
       thumbnailUrl,
-      mediaType: mediaType === "video" ? "video" : "image",
+      mediaType: ["image", "video", "model"].includes(mediaType) ? mediaType : "image",
       mediaFileId: mediaFileId || "",
       thumbnailFileId: thumbnailFileId || "",
       tags:   Array.isArray(tags)   ? tags   : [],

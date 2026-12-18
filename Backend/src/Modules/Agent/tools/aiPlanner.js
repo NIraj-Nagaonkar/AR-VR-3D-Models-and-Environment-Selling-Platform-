@@ -57,11 +57,11 @@ Rules:
 
 function providerCatalogue() {
   return [
-    { id: 'gemini',    label: 'Google Gemini',      model: process.env.GEMINI_AGENT_MODEL || 'gemini-flash-latest', configured: !!process.env.GEMINI_API_KEY },
-    { id: 'openai',    label: process.env.OPENAI_BASE_URL ? 'OpenAI-compatible' : 'OpenAI', model: process.env.OPENAI_MODEL || 'gpt-4o-mini', configured: !!process.env.OPENAI_API_KEY },
-    { id: 'anthropic', label: 'Anthropic Claude',   model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', configured: !!process.env.ANTHROPIC_API_KEY },
-    { id: 'ollama',    label: 'Ollama (local)',     model: process.env.OLLAMA_MODEL || 'llama3.1', configured: process.env.OLLAMA_ENABLED === 'true' || !!process.env.OLLAMA_URL },
-    { id: 'offline',   label: 'Offline templates',  model: 'keyword-templates', configured: true }
+    { id: 'gemini', label: 'Google Gemini', model: process.env.GEMINI_AGENT_MODEL || 'gemini-flash-latest', configured: !!process.env.GEMINI_API_KEY },
+    { id: 'openai', label: process.env.OPENAI_BASE_URL ? 'OpenAI-compatible' : 'OpenAI', model: process.env.OPENAI_MODEL || 'gpt-4o-mini', configured: !!process.env.OPENAI_API_KEY },
+    { id: 'anthropic', label: 'Anthropic Claude', model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', configured: !!process.env.ANTHROPIC_API_KEY },
+    { id: 'ollama', label: 'Ollama (local)', model: process.env.OLLAMA_MODEL || 'llama3.1', configured: process.env.OLLAMA_ENABLED === 'true' || !!process.env.OLLAMA_URL },
+    { id: 'offline', label: 'Offline templates', model: 'keyword-templates', configured: true }
   ];
 }
 
@@ -151,9 +151,8 @@ function extractJson(text) {
   return JSON.parse(body.slice(start, end + 1));
 }
 
-// ---------------------------------------------------------------------------
+
 // Manifest validation — never trust AI output blindly
-// ---------------------------------------------------------------------------
 
 function num(v, def, min, max) {
   const n = Number(v);

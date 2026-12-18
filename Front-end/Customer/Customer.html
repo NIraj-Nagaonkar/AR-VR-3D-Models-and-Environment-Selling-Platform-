@@ -8,11 +8,11 @@
     <!-- Link to external CSS file -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="../shared/tokens.css">
-    <link rel="stylesheet" href="Customer.css?v=7">
+    <link rel="stylesheet" href="Customer.css?v=9">
     <link rel="prefetch" href="/Customer/Cart.html">
     <link rel="prefetch" href="/Customer/Orders.html">
     <!-- JS as ES module so imports work -->
-    <script type="module" src="Customer.js?v=5"></script>
+    <script type="module" src="Customer.js?v=7"></script>
 </head>
 
 <body>
@@ -27,10 +27,10 @@
                     class="fa-solid fa-bars"></i></button>
 
             <nav class="nav-links" id="nav-links">
-                <a href="#work">Work</a>
                 <a href="#models-2d">2D Models</a>
                 <a href="#models-3d">3D Models</a>
                 <a href="#environment">Environment</a>
+                <a href="/Customer/Workspace.html" data-smooth-nav>Workshop</a>
                 <a href="/Customer/Cart.html" data-smooth-nav class="mobile-only-link">My Cart <span class="cart-count-badge" data-cart-badge>0</span></a>
                 <a href="/Customer/Orders.html" data-smooth-nav class="mobile-only-link">Orders &amp; Requests</a>
                 <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link">Sign Out</a>
@@ -61,6 +61,8 @@
                                 Cart <span class="cart-count-badge" data-cart-badge>0</span></a>
                             <a href="/Customer/Orders.html" data-smooth-nav class="dropdown-item"
                                 id="accountMenuOrders">Orders &amp; Requests</a>
+                            <a href="/Customer/Workspace.html" data-smooth-nav class="dropdown-item"
+                                id="accountMenuWorkshop">Workshop</a>
                             <a href="#request-model" class="dropdown-item" id="accountMenuNewRequest">Request A
                                 Model</a>
                             <a href="/Admin/Admin.html" class="dropdown-item admin-only-item" id="accountMenuAdminLink"
@@ -76,8 +78,7 @@
                 </div>
 
                 <button class="btn btn-request-cta"
-                    onclick="document.getElementById('request-model')?.scrollIntoView({behavior: 'smooth'})">Request
-                    3D</button>
+                    onclick="document.getElementById('request-model')?.scrollIntoView({behavior: 'smooth'})">Request</button>
             </div>
         </div>
     </header>
@@ -90,51 +91,10 @@
         <button type="button" class="btn hero-btn" id="discoverSolutionsBtn">Discover Our Solutions</button>
     </section>
 
-    <!-- Latest Work (Added id="work") -->
-    <section class="section" id="work">
-        <h2 class="section-title">Latest Work</h2>
-        <div class="grid-3" id="latest-work-grid">
-            <div class="card">
-                <img src="../../Assets/Model_1.PNG" alt="Engineering Graphics Design 3D Model">
-                <div class="card-content">
-                    <h3>Reshape Your Future with AR/VR</h3>
-                    <p>Building immersive Engineering Graphics Design to visualize and understand complex 3D assemblies.
-                    </p>
-                    <a href="#request-model" class="card-link">Request Custom Model &rarr;</a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Latest 2D Models (Added id="models-2d") -->
+    <!-- 2D Models (Added id="models-2d") -->
     <section class="section" id="models-2d">
-        <h2 class="section-title">Latest 2D Models</h2>
-        <div class="grid-3" id="models-2d-grid">
-            <div class="card">
-                <img src="../../Assets/Anime1.jpeg" alt="Stylized Environment Concept">
-                <div class="card-content">
-                    <h3>Stylized Environment Concept</h3>
-                    <p>Atmospheric skybox and terrain concept art designed for immersive VR scenes.</p>
-                    <a href="#request-model" class="card-link">Request Similar &rarr;</a>
-                </div>
-            </div>
-            <div class="card">
-                <img src="../../Assets/Tree_model_2.png" alt="Low-Poly Stylized Tree Concept">
-                <div class="card-content">
-                    <h3>Stylized Vegetation Asset</h3>
-                    <p>Lightweight foliage and trunk reference prepared for real-time AR/VR environments.</p>
-                    <a href="#request-model" class="card-link">Request Similar &rarr;</a>
-                </div>
-            </div>
-            <div class="card">
-                <img src="../../Assets/Car_Model_3.png" alt="Vehicle 3D Concept Model">
-                <div class="card-content">
-                    <h3>Vehicle Prototype Showcase</h3>
-                    <p>Clean hard-surface vehicle study ready for WebXR, Unity, and interactive visualization.</p>
-                    <a href="#request-model" class="card-link">Request Similar &rarr;</a>
-                </div>
-            </div>
-        </div>
+        <h2 class="section-title">2D Models</h2>
+        <div class="grid-3" id="models-2d-grid"></div>
     </section>
 
     <!-- 3D Models Section (Images & Videos from Catalog / Showcase) -->
@@ -244,7 +204,6 @@
             <div class="footer-column">
                 <h4>Discover</h4>
                 <ul>
-                    <li><a href="#work">Work</a></li>
                     <li><a href="#models-2d">2D Models</a></li>
                     <li><a href="#models-3d">3D Models</a></li>
                     <li><a href="#environment">Environments</a></li>

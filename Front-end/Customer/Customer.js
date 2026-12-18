@@ -66,8 +66,33 @@ function safeMediaUrl(url, fallback = '../../Assets/Model_1.PNG') {
   return fallback;
 }
 
+const MODEL_VIEWER_URL = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+let modelViewerLoading = null;
+
+function ensureModelViewer() {
+  if (customElements.get('model-viewer')) return Promise.resolve();
+  if (!modelViewerLoading) {
+    modelViewerLoading = import(MODEL_VIEWER_URL).catch(err => {
+      modelViewerLoading = null;
+      console.warn('Could not load model-viewer:', err);
+    });
+  }
+  return modelViewerLoading;
+}
+
 function isVideoMediaUrl(url) {
   return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url || '');
+}
+
+function isModelMediaUrl(url) {
+  return /\.glb(\?.*)?$/i.test(url || '');
+}
+
+function buildModelViewerTagHtml(mediaUrl, customThumbnailUrl, title) {
+  ensureModelViewer();
+  const hasCustomPoster = Boolean(customThumbnailUrl && String(customThumbnailUrl).trim());
+  const posterAttr = hasCustomPoster ? ` poster="${escapeHtml(safeMediaUrl(customThumbnailUrl))}"` : '';
+  return `<model-viewer src="${escapeHtml(mediaUrl)}" alt="${title}" camera-controls auto-rotate shadow-intensity="1" interaction-prompt="none"${posterAttr}></model-viewer>`;
 }
 
 function buildVideoTagHtml(mediaUrl, customThumbnailUrl) {
@@ -83,11 +108,14 @@ function renderModelCardHtml(p) {
   const category = escapeHtml(p.category || '3D Model');
   const formats = Array.isArray(p.format) && p.format.length ? escapeHtml(p.format.join(', ')) : '';
   const mediaUrl = safeMediaUrl(p.previewUrl || p.thumbnailUrl);
-  const isVideo = p.mediaType === 'video' || isVideoMediaUrl(mediaUrl);
+  const isModel = p.mediaType === 'model' || isModelMediaUrl(mediaUrl);
+  const isVideo = !isModel && (p.mediaType === 'video' || isVideoMediaUrl(mediaUrl));
 
-  const mediaHtml = isVideo
-    ? buildVideoTagHtml(mediaUrl, p.thumbnailUrl)
-    : `<img src="${escapeHtml(mediaUrl)}" alt="${title}">`;
+  const mediaHtml = isModel
+    ? buildModelViewerTagHtml(mediaUrl, p.thumbnailUrl, title)
+    : isVideo
+      ? buildVideoTagHtml(mediaUrl, p.thumbnailUrl)
+      : `<img src="${escapeHtml(mediaUrl)}" alt="${title}">`;
 
   if (p._id) catalogProductsMap.set(p._id, p);
 
@@ -99,7 +127,7 @@ function renderModelCardHtml(p) {
     : '';
 
   return `
-    <div class="card${isVideo ? ' video-card' : ''}">
+    <div class="card${isVideo ? ' video-card' : ''}${isModel ? ' model-card' : ''}">
       ${mediaHtml}
       <div class="card-content">
         <div class="model-meta-row">
@@ -182,23 +210,16 @@ function bindVideoCardHandlers(container) {
 }
 
 async function loadCatalogModels() {
-  const gridWork = document.getElementById('latest-work-grid');
   const grid3d = document.getElementById('models-3d-grid');
   const grid2d = document.getElementById('models-2d-grid');
-  if (!gridWork && !grid3d && !grid2d) return;
+  if (!grid3d && !grid2d) return;
 
   try {
     const data = await api.get('/products?limit=50');
     if (!data.success || !data.products?.length) return; // Keep default showcase cards when empty
 
-    const itemsWork = data.products.filter(p => p.category === 'Latest Work');
     const items2d = data.products.filter(p => p.category === '2D Model');
     const items3d = data.products.filter(p => p.category !== '2D Model' && p.category !== 'Latest Work');
-
-    if (gridWork && itemsWork.length > 0) {
-      gridWork.innerHTML = itemsWork.map(renderModelCardHtml).join('');
-      bindVideoCardHandlers(gridWork);
-    }
 
     if (grid2d && items2d.length > 0) {
       grid2d.innerHTML = items2d.map(renderModelCardHtml).join('');
@@ -231,11 +252,11 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCatalogModels();
   prewarmOrdersCache();
 
-  // Direct "Discover Our Solutions" CTA to Latest Work section
+  // Direct "Discover Our Solutions" CTA to 2D Models section
   const discoverBtn = document.getElementById('discoverSolutionsBtn') || document.querySelector('.hero-btn');
   if (discoverBtn) {
     discoverBtn.addEventListener('click', () => {
-      document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('models-2d')?.scrollIntoView({ behavior: 'smooth' });
     });
   }
 });

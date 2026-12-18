@@ -57,7 +57,8 @@ app.use(helmet({
         "https://fonts.gstatic.com",
       ],
       imgSrc:      ["'self'", "data:", "blob:", "https:"],
-      connectSrc:  ["'self'"],
+      // Workshop: Three.js / model-viewer modules and their Draco/Basis decoders load from these CDNs
+      connectSrc:  ["'self'", "blob:", "data:", "https://cdn.jsdelivr.net", "https://www.gstatic.com"],
       mediaSrc:    [
         "'self'",
         "blob:",
@@ -77,13 +78,16 @@ app.use(helmet({
 
 // ── CORS — restrict to known origins ─────────────────────────────────────────
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5000").split(",").map(s => s.trim());
-app.use(cors({
-  origin: (origin, cb) => {
-    // Allow requests with no origin (mobile apps, curl, Postman)
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
-    cb(new Error("Not allowed by CORS"));
-  },
-  credentials: true,
+// Same-origin requests are always allowed. This matters for the Workshop's AR/VR mode:
+// phones must open the site over HTTPS (e.g. through a cloudflared/ngrok tunnel), and the
+// tunnel's address would otherwise be rejected here and break login on the phone.
+app.use(cors((req, cb) => {
+  const origin = req.headers.origin;
+  let sameOrigin = false;
+  try { sameOrigin = !!origin && new URL(origin).host === req.headers.host; } catch { /* bad header */ }
+  // Allow requests with no origin (mobile apps, curl, Postman)
+  if (!origin || sameOrigin || ALLOWED_ORIGINS.includes(origin)) return cb(null, { origin: true, credentials: true });
+  cb(new Error("Not allowed by CORS"));
 }));
 
 // ── Body parsing ──────────────────────────────────────────────────────────────
@@ -112,15 +116,16 @@ const authLimiter = rateLimit({
 });
 
 // ── Routes ────────────────────────────────────────────────────────────────────
-const userRoutes    = require("./Modules/User/user.routes");
-const productRoutes = require("./Modules/Product/product.routes");
-const requestRoutes = require("./Modules/Request/request.routes");
-const chatRoutes    = require("./Modules/Chat/chat.routes");
-const lumaRoutes    = require("./Modules/Luma/luma.routes");
-const agentRoutes   = require("./Modules/Agent/agent.routes");
-const mediaRoutes   = require("./Modules/Media/media.routes");
-const orderRoutes   = require("./Modules/Order/order.routes");
-const paymentRoutes = require("./Modules/Payment/payment.routes");
+const userRoutes     = require("./Modules/User/user.routes");
+const productRoutes  = require("./Modules/Product/product.routes");
+const requestRoutes  = require("./Modules/Request/request.routes");
+const chatRoutes     = require("./Modules/Chat/chat.routes");
+const lumaRoutes     = require("./Modules/Luma/luma.routes");
+const agentRoutes    = require("./Modules/Agent/agent.routes");
+const mediaRoutes    = require("./Modules/Media/media.routes");
+const orderRoutes    = require("./Modules/Order/order.routes");
+const paymentRoutes  = require("./Modules/Payment/payment.routes");
+const workshopRoutes = require("./Modules/Workshop/workshop.routes");
 
 app.use("/api/users",    authLimiter, userRoutes);
 app.use("/api/products", productRoutes);
@@ -131,6 +136,7 @@ app.use("/api/agent",    agentRoutes);
 app.use("/api/media",    mediaRoutes);
 app.use("/api/orders",   orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/workshop", workshopRoutes);
 
 // ── Static files ──────────────────────────────────────────────────────────────
 const frontendDir = path.join(__dirname, "..", "..", "Front-end");
@@ -148,7 +154,8 @@ app.get("/",          (req, res) => res.redirect("/Login/login.html"));
 app.get("/login",     (req, res) => res.redirect("/Login/login.html"));
 app.get("/signup",    (req, res) => res.redirect("/Login/sign-up.html"));
 app.get("/admin",     (req, res) => res.redirect("/Admin/Admin.html"));
-app.get("/workspace", (req, res) => res.redirect("/Admin/Workspace.html"));
+app.get("/ai-agent",  (req, res) => res.redirect("/Admin/AiAgent.html"));
+app.get("/workspace", (req, res) => res.redirect("/Customer/Workspace.html"));
 app.get("/customer",  (req, res) => res.redirect("/Customer/Customer.html"));
 app.get("/cart",      (req, res) => res.redirect("/Customer/Cart.html"));
 app.get("/orders",    (req, res) => res.redirect("/Customer/Orders.html"));

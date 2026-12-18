@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const currentToken = getAuthToken();
   const currentUser = getAuthUser();
   if (!currentToken || currentUser?.role !== 'admin') {
-    const next = encodeURIComponent(window.location.pathname || '/Admin/Workspace.html');
+    const next = encodeURIComponent(window.location.pathname || '/Admin/AiAgent.html');
     window.location.href = `/Login/login.html?next=${next}`;
     return;
   }
@@ -177,17 +177,17 @@ Your responsibilities:
 
   // Pre-configured Prompt Suggestions
   const GEMINI_SUGGESTIONS = [
-    { text: "Generate real-time PBR shaders and texture maps for AR models", icon: "fa-wand-magic-sparkles" },
-    { text: "Optimize 3D polygon budget & LOD for WebXR performance", icon: "fa-gauge-high" },
-    { text: "Construct spatial VR environment lighting and skybox scenes", icon: "fa-sun" },
-    { text: "Inspect GLTF/GLB model hierarchy and spatial collider mesh", icon: "fa-layer-group" }
+    { text: "Generate real-time PBR shaders and texture maps for AR models" },
+    { text: "Optimize 3D polygon budget & LOD for WebXR performance" },
+    { text: "Construct spatial VR environment lighting and skybox scenes" },
+    { text: "Inspect GLTF/GLB model hierarchy and spatial collider mesh" }
   ];
 
   const LUMA_SUGGESTIONS = [
-    { text: "Futuristic cyberpunk AR showroom with holographic neon pedestals", icon: "fa-cube" },
-    { text: "Cinematic 3D camera flythrough of an ancient sci-fi temple for VR", icon: "fa-video" },
-    { text: "Photorealistic procedural terrain biome with realistic atmospheric fog", icon: "fa-mountain-sun" },
-    { text: "Ultra-detailed sci-fi mecha cockpit with glowing holographic panels", icon: "fa-microchip" }
+    { text: "Futuristic cyberpunk AR showroom with holographic neon pedestals" },
+    { text: "Cinematic 3D camera flythrough of an ancient sci-fi temple for VR" },
+    { text: "Photorealistic procedural terrain biome with realistic atmospheric fog" },
+    { text: "Ultra-detailed sci-fi mecha cockpit with glowing holographic panels" }
   ];
 
   // --- State Variables ---
@@ -265,8 +265,7 @@ Your responsibilities:
       const titleSpan = document.createElement('span');
       titleSpan.className = 'chat-title';
       
-      const iconClass = session.engine === 'luma' ? 'fa-wand-magic-sparkles' : 'fa-message';
-      titleSpan.innerHTML = `<i class="fa-regular ${iconClass}" style="margin-right: 6px; font-size: 11px; opacity: 0.7;"></i>${escapeHtml(session.title)}`;
+      titleSpan.textContent = session.title;
 
       const deleteBtn = document.createElement('button');
       deleteBtn.className = 'delete-chat-btn';
@@ -334,15 +333,9 @@ Your responsibilities:
       } else {
         messageEl.classList.add('chat-message-row', 'bot-message-row');
         messageEl.innerHTML = `
-          <div class="bot-avatar-col">
-            <div class="bot-avatar-icon" title="Aether3D AI Core">
-              <i class="fa-solid fa-cube"></i>
-            </div>
-          </div>
           <div class="bot-content-col">
             <div class="bot-meta-header">
               <span class="bot-meta-name">Aether3D</span>
-              <span class="bot-meta-tag">AI Assistant</span>
             </div>
             <div class="bubble bot-bubble">${formatMarkdown(msg.text)}</div>
           </div>
@@ -367,12 +360,9 @@ Your responsibilities:
       <div class="luma-card-container">
         <div class="luma-card-header">
           <div class="luma-card-title">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>Luma AI Asset (${escapeHtml(msg.model || 'uni-1')})</span>
+            <span>Luma 3D (${escapeHtml(msg.model || 'uni-1')})</span>
           </div>
-          <span class="luma-state-pill completed">
-            <i class="fa-solid fa-check"></i> Completed
-          </span>
+          <span class="luma-state-pill completed">Completed</span>
         </div>
         <div class="luma-prompt-quote">
           "${escapeHtml(msg.prompt || msg.text || '')}"
@@ -422,10 +412,10 @@ Your responsibilities:
   }
 
   const AGENT_SUGGESTIONS = [
-    { text: 'Build a low-poly tree with foliage sway animation in Unity', icon: 'fa-tree' },
-    { text: 'Build a sci-fi cyber drone with hover animation in Unity', icon: 'fa-cube' },
-    { text: 'Build a scout rover with rotating wheels in Unity', icon: 'fa-car' },
-    { text: 'Compile a sci-fi energy blade with metallic PBR shader', icon: 'fa-wand-magic-sparkles' }
+    { text: 'Build a low-poly tree with foliage sway animation in Unity' },
+    { text: 'Build a sci-fi cyber drone with hover animation in Unity' },
+    { text: 'Build a scout rover with rotating wheels in Unity' },
+    { text: 'Compile a sci-fi energy blade with metallic PBR shader' }
   ];
 
   // --- Engine Switching (3D Agent vs Gemini vs Luma) ---
@@ -441,32 +431,32 @@ Your responsibilities:
     if (mode === 'agent') {
       engineGeminiBtn?.classList.remove('active');
       engineLumaBtn?.classList.remove('active');
-      if (activeEngineChip) activeEngineChip.textContent = '3D Agent';
+      if (activeEngineChip) activeEngineChip.textContent = '3D Builder';
       if (lumaControlsBar) lumaControlsBar.style.display = 'none';
-      if (promptInput) promptInput.placeholder = 'Describe a 3D model or environment for AI Agent to build in Unity...';
+      if (promptInput) promptInput.placeholder = 'Describe the 3D model you want to build in Unity...';
       if (welcomeGreetingSubject) welcomeGreetingSubject.textContent = 'Creator';
-      if (welcomeSubtitle) welcomeSubtitle.textContent = 'Autonomous AI Agent with human-approved CLI commands and Unity 3D compilation.';
-      if (inputDisclaimer) inputDisclaimer.textContent = 'AI Agent commands run in your isolated Unity project. You review and approve each CLI action.';
+      if (welcomeSubtitle) welcomeSubtitle.textContent = 'Describe a 3D model to generate a live preview and Unity build steps.';
+      if (inputDisclaimer) inputDisclaimer.textContent = 'You review and approve each Unity build command before it runs.';
       renderSuggestionCards(AGENT_SUGGESTIONS);
     } else if (mode === 'gemini') {
       engineGeminiBtn?.classList.add('active');
       engineLumaBtn?.classList.remove('active');
       if (activeEngineChip) activeEngineChip.textContent = 'Gemini';
       if (lumaControlsBar) lumaControlsBar.style.display = 'none';
-      if (promptInput) promptInput.placeholder = 'Ask Aether3D about 3D models, shaders, or environments...';
+      if (promptInput) promptInput.placeholder = 'Ask Gemini about 3D models, shaders, or environments...';
       if (welcomeGreetingSubject) welcomeGreetingSubject.textContent = 'Creator';
-      if (welcomeSubtitle) welcomeSubtitle.textContent = 'How can Aether3D assist your 3D models and spatial environments today?';
-      if (inputDisclaimer) inputDisclaimer.textContent = 'Aether3D AI helps optimize 3D assets. Please verify polygon counts, transforms, and spatial scale.';
+      if (welcomeSubtitle) welcomeSubtitle.textContent = 'Ask questions about 3D modeling, shaders, lighting, and optimization.';
+      if (inputDisclaimer) inputDisclaimer.textContent = 'Review generated code and verify polygon counts and scale before publishing.';
       renderSuggestionCards(GEMINI_SUGGESTIONS);
     } else {
       engineLumaBtn?.classList.add('active');
       engineGeminiBtn?.classList.remove('active');
-      if (activeEngineChip) activeEngineChip.textContent = 'Luma AI';
+      if (activeEngineChip) activeEngineChip.textContent = 'Luma 3D';
       if (lumaControlsBar) lumaControlsBar.style.display = 'flex';
-      if (promptInput) promptInput.placeholder = 'Describe a 3D visual, texture, or spatial scene to generate with Luma AI...';
-      if (welcomeGreetingSubject) welcomeGreetingSubject.textContent = '3D Artist';
-      if (welcomeSubtitle) welcomeSubtitle.textContent = 'Synthesize generative 3D assets, PBR textures, and spatial video with Luma AI.';
-      if (inputDisclaimer) inputDisclaimer.textContent = 'Luma AI generates generative 3D visual concepts & video scenes powered by Ray & Uni.';
+      if (promptInput) promptInput.placeholder = 'Describe a 3D concept image or video for Luma...';
+      if (welcomeGreetingSubject) welcomeGreetingSubject.textContent = 'Creator';
+      if (welcomeSubtitle) welcomeSubtitle.textContent = 'Generate 3D concept visuals and videos with Luma.';
+      if (inputDisclaimer) inputDisclaimer.textContent = 'Generated media is fetched via Luma API and can be previewed directly here.';
       renderSuggestionCards(LUMA_SUGGESTIONS);
     }
   }
@@ -478,12 +468,7 @@ Your responsibilities:
       const btn = document.createElement('button');
       btn.className = 'card';
       btn.setAttribute('data-prompt', item.text);
-      btn.innerHTML = `
-        <span class="card-text">${escapeHtml(item.text)}</span>
-        <div class="card-icon-wrapper">
-          <i class="fa-solid ${item.icon}"></i>
-        </div>
-      `;
+      btn.innerHTML = `<span class="card-text">${escapeHtml(item.text)}</span>`;
       btn.addEventListener('click', () => {
         if (!isGenerating) handleSend(item.text);
       });
@@ -736,7 +721,7 @@ Your responsibilities:
 
       if (runRes.status === 401) {
         localStorage.removeItem('ather_session');
-        window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/Workspace.html')}`;
+        window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/AiAgent.html')}`;
         return;
       }
 
@@ -785,7 +770,7 @@ Your responsibilities:
         const res = await fetch(`/api/agent/runs/${runId}`, { headers: authHeaders() });
         if (res.status === 401) {
           stopped = true;
-          window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/Workspace.html')}`;
+          window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/AiAgent.html')}`;
           return;
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -855,26 +840,21 @@ Your responsibilities:
     const used = run.providerUsed ? ` · designed by ${escapeHtml(run.providerUsed)}${run.modelUsed ? ' / ' + escapeHtml(run.modelUsed) : ''}` : '';
     if (run.status === 'RUNNING') {
       bubble.innerHTML = `<div style="display:flex;align-items:center;gap:8px;color:#0284c7;font-size:13px;">
-        <i class="fa-solid fa-gear fa-spin"></i><span>Working...${used}</span>
+        <span>Working...${used}</span>
         <button type="button" class="btn-agent-link" onclick="window.cancelAgentRun('${runId}')">Cancel</button></div>`;
     } else if (run.status === 'AWAITING_APPROVAL') {
       bubble.innerHTML = `<div style="color:#d97706;font-size:13px;font-weight:500;">
-        <i class="fa-solid fa-shield-halved"></i>
-        <span>Approval needed: review the command below and click Allow.${used}</span>
+        <span>Approval needed: review the step below and click Allow.${used}</span>
         <button type="button" class="btn-agent-link" onclick="window.cancelAgentRun('${runId}')">Cancel run</button></div>`;
     } else if (run.status === 'COMPLETED') {
       const where = run.modelOutput?.prefabPath || run.modelOutput?.assetFolder || '';
       bubble.innerHTML = `<div style="color:#059669;font-size:13px;font-weight:600;">
-        <i class="fa-solid fa-circle-check"></i>
         <span>Model generated in Unity${where ? `: <code>${escapeHtml(where)}</code>` : ''}${used}</span></div>`;
     } else if (run.status === 'FAILED' || run.status === 'CANCELLED') {
       bubble.innerHTML = `<div style="color:#dc2626;font-size:13px;line-height:1.5;">
-        <i class="fa-solid fa-circle-xmark"></i>
         <strong>Run ${run.status.toLowerCase()}.</strong>
         <pre class="agent-error-pre">${escapeHtml(run.error || 'Execution stopped')}</pre>
-        <button type="button" class="btn-agent-allow" style="margin-top:6px" onclick="window.retryAgentRun('${runId}')">
-          <i class="fa-solid fa-rotate-right"></i> Retry
-        </button></div>`;
+        <button type="button" class="btn-agent-allow" style="margin-top:6px" onclick="window.retryAgentRun('${runId}')">Retry</button></div>`;
     }
   }
 
@@ -885,12 +865,8 @@ Your responsibilities:
     if (step.status === 'PROPOSED') {
       actionsHtml = `
         <div class="agent-card-actions">
-          <button type="button" class="btn-agent-allow" onclick="window.submitAgentDecision(this, '${runId}', '${step._id}', 'allow')">
-            <i class="fa-solid fa-terminal"></i> Allow
-          </button>
-          <button type="button" class="btn-agent-deny" onclick="window.submitAgentDecision(this, '${runId}', '${step._id}', 'deny')">
-            <i class="fa-solid fa-ban"></i> ${step.optional ? 'Skip' : 'Deny'}
-          </button>
+          <button type="button" class="btn-agent-allow" onclick="window.submitAgentDecision(this, '${runId}', '${step._id}', 'allow')">Allow</button>
+          <button type="button" class="btn-agent-deny" onclick="window.submitAgentDecision(this, '${runId}', '${step._id}', 'deny')">${step.optional ? 'Skip' : 'Deny'}</button>
         </div>`;
     } else if (step.status === 'RUNNING' || step.status === 'APPROVED') {
       const labels = {
@@ -898,13 +874,13 @@ Your responsibilities:
         build_model_unity: 'Unity is building the model (batch mode can take a few minutes on first run)...',
         open_in_unity: 'Launching Unity Editor...'
       };
-      actionsHtml = `<div class="agent-status-pill running"><i class="fa-solid fa-gear fa-spin"></i> ${escapeHtml(labels[step.tool] || 'Running...')}</div>`;
+      actionsHtml = `<div class="agent-status-pill running">${escapeHtml(labels[step.tool] || 'Running...')}</div>`;
     } else if (step.status === 'SUCCEEDED') {
-      actionsHtml = `<div class="agent-status-pill completed"><i class="fa-solid fa-check"></i> Done</div>`;
+      actionsHtml = `<div class="agent-status-pill completed">Done</div>`;
     } else if (step.status === 'DENIED') {
-      actionsHtml = `<div class="agent-status-pill denied"><i class="fa-solid fa-ban"></i> ${step.optional ? 'Skipped' : 'Denied'}</div>`;
+      actionsHtml = `<div class="agent-status-pill denied">${step.optional ? 'Skipped' : 'Denied'}</div>`;
     } else if (step.status === 'FAILED' || step.status === 'TIMED_OUT') {
-      actionsHtml = `<div class="agent-status-pill denied"><i class="fa-solid fa-circle-xmark"></i> Failed</div>`;
+      actionsHtml = `<div class="agent-status-pill denied">Failed</div>`;
     }
 
     const output = step.outputTail && ['SUCCEEDED', 'FAILED', 'TIMED_OUT'].includes(step.status)
@@ -914,14 +890,13 @@ Your responsibilities:
     card.innerHTML = `
       <div class="agent-card-header">
         <div class="agent-card-title">
-          <i class="fa-solid fa-cube"></i>
           <span>Step ${step.index || 1}: ${escapeHtml(STEP_LABELS[step.tool] || step.tool)}</span>
           <span class="agent-step-pill">${escapeHtml(step.status)}</span>
         </div>
-        <span class="risk-badge ${risk}"><i class="fa-solid fa-shield-halved"></i> ${risk} risk</span>
+        <span class="risk-badge ${risk}">${risk} risk</span>
       </div>
       <div class="agent-reason-quote">${escapeHtml(step.reason || '')}</div>
-      ${step.cwd ? `<div class="agent-cwd-row"><i class="fa-regular fa-folder-open"></i><span>Working Dir: ${escapeHtml(step.cwd)}</span></div>` : ''}
+      ${step.cwd ? `<div class="agent-cwd-row"><span>Working Dir: ${escapeHtml(step.cwd)}</span></div>` : ''}
       ${step.command ? `<div class="agent-cmd-box"><code>${escapeHtml(step.command)}</code></div>` : ''}
       ${actionsHtml}
       ${output}`;
@@ -1011,26 +986,23 @@ Your responsibilities:
     card.innerHTML = `
       <div class="agent-3d-header">
         <div class="agent-3d-title">
-          <i class="fa-solid fa-cubes" style="color: #0284c7;"></i>
-          <span>3D preview: ${escapeHtml(run?.modelOutput?.prefabPath ? run.modelOutput.prefabPath.split('/').pop() : art.fileName)}</span>
+          <span>3D Preview: ${escapeHtml(run?.modelOutput?.prefabPath ? run.modelOutput.prefabPath.split('/').pop() : art.fileName)}</span>
         </div>
         <span class="agent-step-pill" style="background: #e0f2fe; color: #0284c7;">${(art.fileSize / 1024).toFixed(1)} KB</span>
       </div>
       <div class="agent-3d-canvas-wrap">
         <canvas id="${canvasId}" class="agent-3d-canvas"></canvas>
-        <div class="agent-3d-overlay-badge">Same model as in Unity · drag to orbit</div>
+        <div class="agent-3d-overlay-badge">Drag to orbit</div>
         <div class="agent-3d-controls-bar">
-          <button type="button" class="btn-viewport-ctrl" id="btn-wf-${canvasId}" title="Toggle Wireframe"><i class="fa-solid fa-border-none"></i></button>
-          <button type="button" class="btn-viewport-ctrl" id="btn-rot-${canvasId}" title="Toggle Auto-Rotate"><i class="fa-solid fa-rotate"></i></button>
-          <button type="button" class="btn-viewport-ctrl" id="btn-rst-${canvasId}" title="Reset Camera"><i class="fa-solid fa-arrows-to-dot"></i></button>
+          <button type="button" class="btn-viewport-ctrl" id="btn-wf-${canvasId}" title="Toggle Wireframe">Wireframe</button>
+          <button type="button" class="btn-viewport-ctrl" id="btn-rot-${canvasId}" title="Toggle Auto-Rotate">Rotate</button>
+          <button type="button" class="btn-viewport-ctrl" id="btn-rst-${canvasId}" title="Reset Camera">Reset</button>
         </div>
       </div>
       <div class="agent-3d-toolbar">
         <div class="agent-3d-actions-group">
-          <button type="button" class="btn-3d-download" onclick="window.downloadAgentArtifact('${art._id}', '${escapeHtml((run?.modelOutput?.prefabPath || 'model').split('/').pop().replace('.prefab', '') + '.glb')}')">
-            <i class="fa-solid fa-download"></i> Download .GLB
-          </button>
-          ${inUnity ? `<button type="button" class="btn-unity-open" onclick="window.openInUnity('${runId}')"><i class="fa-brands fa-unity"></i> Open in Unity</button>` : ''}
+          <button type="button" class="btn-3d-download" onclick="window.downloadAgentArtifact('${art._id}', '${escapeHtml((run?.modelOutput?.prefabPath || 'model').split('/').pop().replace('.prefab', '') + '.glb')}')">Download .GLB</button>
+          ${inUnity ? `<button type="button" class="btn-unity-open" onclick="window.openInUnity('${runId}')">Open in Unity</button>` : ''}
         </div>
       </div>`;
 
@@ -1221,7 +1193,7 @@ Your responsibilities:
 
       if (response.status === 401) {
         localStorage.removeItem('ather_session');
-        window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/Workspace.html')}`;
+        window.location.href = `/Login/login.html?next=${encodeURIComponent('/Admin/AiAgent.html')}`;
         return;
       }
 
@@ -1340,12 +1312,9 @@ Your responsibilities:
       <div class="luma-card-container" id="${cardId}">
         <div class="luma-card-header">
           <div class="luma-card-title">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>Luma Generative Studio (${escapeHtml(activeModel)})</span>
+            <span>Luma 3D (${escapeHtml(activeModel)})</span>
           </div>
-          <span class="luma-state-pill queued" id="${cardId}_pill">
-            <i class="fa-solid fa-circle-notch fa-spin"></i> Queued
-          </span>
+          <span class="luma-state-pill queued" id="${cardId}_pill">Queued</span>
         </div>
         <div class="luma-prompt-quote">
           "${escapeHtml(promptText)}"
@@ -1387,7 +1356,7 @@ Your responsibilities:
         const pill = document.getElementById(`${cardId}_pill`);
         if (pill) {
           pill.className = 'luma-state-pill failed';
-          pill.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> Failed';
+          pill.innerHTML = 'Failed';
         }
         const hint = document.getElementById(`${cardId}_hint`);
         if (hint) {
@@ -1405,7 +1374,7 @@ Your responsibilities:
       const pill = document.getElementById(`${cardId}_pill`);
       if (pill) {
         pill.className = 'luma-state-pill dreaming';
-        pill.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles fa-spin"></i> Dreaming...';
+        pill.innerHTML = 'Generating...';
       }
       const hint = document.getElementById(`${cardId}_hint`);
       if (hint) {
@@ -1420,7 +1389,7 @@ Your responsibilities:
       const pill = document.getElementById(`${cardId}_pill`);
       if (pill) {
         pill.className = 'luma-state-pill failed';
-        pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Error';
+        pill.innerHTML = 'Error';
       }
       const hint = document.getElementById(`${cardId}_hint`);
       if (hint) {
@@ -1445,7 +1414,7 @@ Your responsibilities:
         const pill = document.getElementById(`${cardId}_pill`);
         if (pill) {
           pill.className = 'luma-state-pill failed';
-          pill.innerHTML = '<i class="fa-solid fa-clock"></i> Timed Out';
+          pill.innerHTML = 'Timed Out';
         }
         return;
       }
@@ -1469,7 +1438,7 @@ Your responsibilities:
         if (state === 'dreaming') {
           if (pill) {
             pill.className = 'luma-state-pill dreaming';
-            pill.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Dreaming...';
+            pill.innerHTML = 'Generating...';
           }
           if (hint) {
             hint.textContent = `Rendering high-detail assets (${attempts * 3}s elapsed)...`;
@@ -1536,7 +1505,7 @@ Your responsibilities:
 
           if (pill) {
             pill.className = 'luma-state-pill failed';
-            pill.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> Failed';
+            pill.innerHTML = 'Failed';
           }
           if (hint) {
             hint.innerHTML = `<span style="color: #f87171;">Generation failed: ${escapeHtml(data.failure_reason || 'Diffusion error')}</span>`;
@@ -1673,15 +1642,9 @@ Your responsibilities:
       `;
     } else {
       messageEl.innerHTML = `
-        <div class="bot-avatar-col">
-          <div class="bot-avatar-icon" title="Aether3D AI Core">
-            <i class="fa-solid fa-cube"></i>
-          </div>
-        </div>
         <div class="bot-content-col">
           <div class="bot-meta-header">
             <span class="bot-meta-name">Aether3D</span>
-            <span class="bot-meta-tag">AI Assistant</span>
           </div>
           <div class="bubble bot-bubble"></div>
         </div>
@@ -1813,9 +1776,7 @@ Your responsibilities:
     if (detailCreated) detailCreated.textContent = createdDateStr;
 
     if (modalRoleBadge) {
-      modalRoleBadge.innerHTML = isAdmin 
-        ? '<i class="fa-solid fa-shield-halved"></i> Administrator' 
-        : '<i class="fa-solid fa-user-astronaut"></i> Customer Member';
+      modalRoleBadge.textContent = isAdmin ? 'Administrator' : 'Customer Member';
       modalRoleBadge.className = isAdmin ? 'profile-badge-role admin' : 'profile-badge-role customer';
     }
 
@@ -1999,7 +1960,7 @@ Your responsibilities:
     }
 
     if (lumaStatusBadge) {
-      lumaStatusBadge.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles" style="font-size: 8px; color: #38bdf8; margin-right: 5px;"></i>Luma Ready`;
+      lumaStatusBadge.textContent = 'Luma Ready';
     }
 
     closeSettingsModal();
@@ -2095,12 +2056,12 @@ Your responsibilities:
     };
 
     const TASK_TITLES = {
-      topology: '<i class="fa-solid fa-draw-polygon"></i> Topology Audit',
-      materials: '<i class="fa-solid fa-gem"></i> PBR Material Breakdown',
-      lighting: '<i class="fa-solid fa-sun"></i> Lighting & Atmosphere',
-      prompt_extract: '<i class="fa-solid fa-wand-magic-sparkles"></i> Prompt Extraction',
-      game_engine: '<i class="fa-solid fa-cubes-stacked"></i> Engine Viability',
-      general: '<i class="fa-solid fa-circle-question"></i> Custom 3D Audit'
+      topology: 'Topology Audit',
+      materials: 'PBR Material Breakdown',
+      lighting: 'Lighting & Atmosphere',
+      prompt_extract: 'Prompt Extraction',
+      game_engine: 'Engine Viability',
+      general: 'Custom 3D Audit'
     };
 
     // --- Switch Workspace View (Chat vs Studio) ---
@@ -2132,7 +2093,7 @@ Your responsibilities:
         sideNavGenerateBtn?.classList.add('active');
         sideNavAnalyzeBtn?.classList.remove('active');
         if (studioActiveEngineBadge) {
-          studioActiveEngineBadge.innerHTML = '<i class="fa-solid fa-bolt" style="color: #c084fc;"></i> Flux 3D Realism + Luma Engine';
+          studioActiveEngineBadge.textContent = 'Luma Engine';
         }
       } else {
         studioTabGenBtn?.classList.remove('active');
@@ -2142,7 +2103,7 @@ Your responsibilities:
         sideNavGenerateBtn?.classList.remove('active');
         sideNavAnalyzeBtn?.classList.add('active');
         if (studioActiveEngineBadge) {
-          studioActiveEngineBadge.innerHTML = '<i class="fa-solid fa-microscope" style="color: #4ade80;"></i> Gemini Spatial Vision Intelligence';
+          studioActiveEngineBadge.textContent = 'Gemini Vision';
         }
       }
     }
@@ -2624,7 +2585,7 @@ Your responsibilities:
           reportTaskBadge.innerHTML = TASK_TITLES[selectedAnalysisTask] || '<i class="fa-solid fa-microscope"></i> 3D Audit';
         }
         if (reportModelBadge) {
-          reportModelBadge.innerHTML = `<i class="fa-solid fa-microchip"></i> ${data.modelUsed || 'gemini-flash-latest'}`;
+          reportModelBadge.textContent = data.modelUsed || 'gemini-flash-latest';
         }
         if (reportTimeBadge) {
           reportTimeBadge.innerHTML = `<i class="fa-regular fa-clock"></i> ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -3010,7 +2971,7 @@ Your responsibilities:
         z-index: 99999;
         animation: fadeIn 0.2s ease-out;
       `;
-      toast.innerHTML = `<i class="fa-solid fa-cube" style="color: #c084fc; font-size: 15px;"></i> <span>${escapeHtml(message)}</span>`;
+      toast.textContent = message;
       document.body.appendChild(toast);
 
       setTimeout(() => {
@@ -3217,18 +3178,7 @@ Your responsibilities:
       }
     });
 
-    // --- 9. Pre-populate Sample Recent Chats if Storage Empty ---
-    const existingSessions = getStoredSessions();
-    if (existingSessions.length === 0) {
-      const sampleSessions = [
-        { id: 'session_cyber_helmet', title: 'Cyber Helmet v2', engine: 'gemini', updatedAt: Date.now() },
-        { id: 'session_scifi_corridor', title: 'Sci-Fi Corridor PBR', engine: 'gemini', updatedAt: Date.now() - 3600000 },
-        { id: 'session_lowpoly_island', title: 'Low-Poly Island Asset', engine: 'luma', updatedAt: Date.now() - 7200000 },
-        { id: 'session_threejs_shader', title: 'Three.js Shader Config', engine: 'gemini', updatedAt: Date.now() - 86400000 },
-      ];
-      saveStoredSessions(sampleSessions);
-      renderChatHistoryList();
-    }
+    // Clean empty recents until user creates a session
 
     // Initialize 3D Scene
     init3DScene();

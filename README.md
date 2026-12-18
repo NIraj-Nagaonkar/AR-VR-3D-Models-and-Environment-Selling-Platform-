@@ -11,8 +11,9 @@ Full documentation has been consolidated into a single reference guide inside [`
 cd C:\MajorApp
 npm install
 net start MongoDB
-node Backend/src/scripts/seedAdmin.js   # first time only
-node Backend/src/server.js              # or: npm run dev
+mysql -u root -p < Backend/src/Modules/Payment/ar_vr_payment.sql   # first time MySQL payments setup
+node Backend/src/scripts/seedAdmin.js                              # first time only
+node Backend/src/server.js                                         # or: npm run dev
 ```
 
 Open **http://localhost:5000** in your browser.

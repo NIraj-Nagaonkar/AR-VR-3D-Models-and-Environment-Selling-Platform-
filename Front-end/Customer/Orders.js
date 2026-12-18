@@ -109,8 +109,10 @@ function renderOrderList(orders) {
   container.innerHTML = orders.map(o => {
     const badgeClass = STATUS_BADGE[o.status] || 'badge-pending';
     const thumbUrl = getSafeThumbUrl(o.previewUrl);
-    let thumbHtml = `<span style="font-size:13px;font-weight:700;letter-spacing:0.5px;">3D</span>`;
-    if (thumbUrl) {
+    let thumbHtml = o.mediaType === 'model'
+      ? `<span style="font-size:12px;font-weight:700;letter-spacing:0.5px;color:#0284c7;">3D GLB</span>`
+      : `<span style="font-size:13px;font-weight:700;letter-spacing:0.5px;">3D</span>`;
+    if (thumbUrl && !(o.mediaType === 'model' && /\.glb(\?.*)?$/i.test(thumbUrl))) {
       thumbHtml = o.mediaType === 'video'
         ? `<video muted playsinline preload="metadata" src="${escapeHtml(thumbUrl)}#t=0.5"></video>`
         : `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(o.title)}">`;

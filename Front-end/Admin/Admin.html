@@ -10,7 +10,7 @@
     <!-- Include FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Link External Stylesheet (Sky Blue & White Theme) -->
-    <link rel="stylesheet" href="Admin.css?v=skyblue5">
+    <link rel="stylesheet" href="Admin.css?v=skyblue7">
 </head>
 
 <body>
@@ -23,8 +23,6 @@
             <nav class="admin-nav-links" aria-label="Admin Sections">
                 <a href="#assets" class="admin-nav-link"
                     onclick="return jumpToAdminSection('assets', { assetCategory: 'all' }, this)">Models</a>
-                <a href="#latest-work-admin" class="admin-nav-link"
-                    onclick="return jumpToAdminSection('latest-work-admin', {}, this)">Latest Work</a>
                 <a href="#orders-delivery-admin" class="admin-nav-link"
                     onclick="return jumpToAdminSection('orders-delivery-admin', {}, this)">Requests &amp; Orders</a>
             </nav>
@@ -46,8 +44,8 @@
                 <button type="button" class="top-action-btn" onclick="visitClientDashboard()">
                     Visit Client Dashboard
                 </button>
-                <button type="button" class="top-action-btn" onclick="visitWorkSpace()">
-                    WorkSpace
+                <button type="button" class="top-action-btn" onclick="visitAiAgent()">
+                    AI Agent
                 </button>
             </div>
         </div>
@@ -77,7 +75,7 @@
             <div class="section-header" style="max-width: 100%;">
                 <div style="width: 100%;">
                     <div>
-                        <h2>Company 3D AR/VR Models &amp; Environments</h2>
+                        <h2>3D AR/VR Models &amp; Environments</h2>
                         <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive
                             environment configurations.</p>
                     </div>
@@ -100,100 +98,8 @@
                 </div>
             </div>
 
-            <!-- Asset Grid Layout -->
-            <div class="asset-grid" id="assetGridContainer">
-
-                <!-- Card 1 -->
-                <div class="asset-card" data-category="ar">
-                    <div class="asset-preview">
-
-                        <div class="asset-badge">AR Ready</div>
-                    </div>
-                    <div class="asset-details">
-                        <h4>Industrial Machinery Twin</h4>
-                        <div class="asset-tags">
-                            <span class="tag">GLTF</span>
-                            <span class="tag">AR.js</span>
-                        </div>
-                        <div class="asset-footer">
-                            <span class="asset-price">v3.2.0</span>
-                            <button class="btn btn-primary btn-sm">Inspect 3D</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Card 2 -->
-                <div class="asset-card" data-category="vr">
-                    <div class="asset-preview">
-
-                        <div class="asset-badge badge-vr">VR Immersive</div>
-                    </div>
-                    <div class="asset-details">
-                        <h4>Virtual Showroom Environment</h4>
-                        <div class="asset-tags">
-                            <span class="tag">Three.js</span>
-                            <span class="tag">WebXR</span>
-                        </div>
-                        <div class="asset-footer">
-                            <span class="asset-price">v1.9.4</span>
-                            <button class="btn btn-primary btn-sm">Inspect 3D</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Card 3 -->
-                <div class="asset-card" data-category="twins">
-                    <div class="asset-preview">
-
-                        <div class="asset-badge">Optimized</div>
-                    </div>
-                    <div class="asset-details">
-                        <h4>Smart Facility Spatial Map</h4>
-                        <div class="asset-tags">
-                            <span class="tag">PointCloud</span>
-                            <span class="tag">WebGL</span>
-                        </div>
-                        <div class="asset-footer">
-                            <span class="asset-price">v4.0.1</span>
-                            <button class="btn btn-primary btn-sm">Inspect 3D</button>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <!-- Latest Work Showcase Section (Matches Customer Latest Work Banner) -->
-    <section id="latest-work-admin" class="section-padding"
-        style="background: #F8FAFC; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
-        <div class="container">
-            <div class="section-header" style="max-width: 100%; margin-bottom: 1.75rem;">
-                <div style="width: 100%;" class="section-header-top">
-                    <div>
-                        <h2 class="lw-section-title">Latest Work</h2>
-                    </div>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="openUploadModelModal('Latest Work')">
-                        Add Latest Work
-                    </button>
-                </div>
-            </div>
-
-            <div id="latestWorkAdminGrid">
-                <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button"
-                    tabindex="0">
-                    <div class="lw-banner-media lw-add-placeholder">
-                        <div class="lw-add-circle">+</div>
-                        <span class="lw-add-label">Add your latest work</span>
-                        <span class="lw-add-sub">Click to upload a featured image or video to server</span>
-                    </div>
-                    <div class="lw-banner-body">
-                        <h3>Reshape Your Future with AR/VR</h3>
-                        <p>Publish a featured image or video here to showcase it on the Customer Portal.</p>
-                        <span class="lw-banner-link">Add your latest work &rarr;</span>
-                    </div>
-                </div>
-            </div>
+            <!-- Asset Grid Layout (Dynamically populated from server database) -->
+            <div class="asset-grid" id="assetGridContainer"></div>
         </div>
     </section>
 
@@ -627,7 +533,6 @@
                             <select id="uploadModelCategory" required>
                                 <option value="3D Model" selected>3D Model (Shows in 3D Models)</option>
                                 <option value="2D Model">2D Model (Shows in Latest 2D Models)</option>
-                                <option value="Latest Work">Latest Work (Shows in Latest Work)</option>
                                 <option value="AR">AR Asset (Shows in 3D Models)</option>
                                 <option value="VR">VR Environment (Shows in 3D Models)</option>
                                 <option value="Environment">Environment (Shows in 3D Models)</option>
@@ -652,12 +557,13 @@
 
                     <div class="admin-form-grid" style="margin-top: 0.75rem;">
                         <div class="modal-group">
-                            <label for="uploadMediaFile">Image or Video File (stored on server)</label>
+                            <label for="uploadMediaFile">Image, Video, or 3D Model (.glb)</label>
                             <input type="file" id="uploadMediaFile"
-                                accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm,.mov,.m4v" required>
+                                accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.mp4,.webm,.mov,.m4v,.glb" required>
+                            <small style="color:#64748b;display:block;margin-top:4px;">Supports PNG, JPG, WEBP, GIF, AVIF, MP4, WEBM, MOV, M4V, or GLB (max 100 MB).</small>
                         </div>
                         <div class="modal-group">
-                            <label for="uploadPosterFile">Optional Video Poster Image</label>
+                            <label for="uploadPosterFile">Optional Poster Image (Video / GLB)</label>
                             <input type="file" id="uploadPosterFile" accept=".png,.jpg,.jpeg,.webp,.gif,.avif">
                         </div>
                     </div>
@@ -719,24 +625,8 @@
         </div>
     </div>
 
-    <!-- Floating Right-Side AI Assistant Chat Drawer -->
-    <div class="ai-chat-drawer" id="aiChatDrawer">
-        <div class="chat-drawer-header">
-            <h3>Aether 3D <span>AI Core</span></h3>
-            <button class="close-drawer-btn" onclick="toggleAiChatDrawer()"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="chat-drawer-messages" id="chatMessages">
-            <div class="message assistant">Hello Niraj! I am your Aether 3D assistant. How can I help you explore your
-                company's AR/VR models today?</div>
-        </div>
-        <form class="chat-drawer-input-area" id="chatForm" onsubmit="handleSendMessage(event)">
-            <input type="text" id="chatInput" placeholder="Ask AI about 3D AR/VR models..." autocomplete="off" required>
-            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane"></i></button>
-        </form>
-    </div>
-
     <!-- Include External Script File -->
-    <script src="Admin.js?v=9"></script>
+    <script src="Admin.js?v=11"></script>
 </body>
 
 </html>
