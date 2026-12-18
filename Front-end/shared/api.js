@@ -34,7 +34,7 @@ async function request(method, path, body = null) {
 
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: bodyInit });
+    res = await fetch(`/api${path}`, { method, headers, body: bodyInit, cache: 'no-store' });
   } catch (err) {
     throw new ApiError('NETWORK_ERROR', 'Cannot reach the server. Check that it is running.', 0);
   }

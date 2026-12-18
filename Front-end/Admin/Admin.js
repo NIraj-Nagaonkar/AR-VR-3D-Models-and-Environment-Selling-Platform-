@@ -554,10 +554,7 @@ function openRequestDetails(mongoId) {
     // Populate Meta Cards
     document.getElementById('detailRequestId').innerText = `#${shortId}`;
     
-    let statusIcon = '<i class="fa-solid fa-clock"></i>';
-    if (statusClass === 'accepted') statusIcon = '<i class="fa-solid fa-circle-check"></i>';
-    if (statusClass === 'rejected') statusIcon = '<i class="fa-solid fa-circle-xmark"></i>';
-    document.getElementById('detailStatusBadge').innerHTML = `<span class="status-badge ${statusClass}">${statusIcon} <span>${status}</span></span>`;
+    document.getElementById('detailStatusBadge').innerHTML = `<span class="status-badge ${statusClass}"><span>${escapeHtml(status)}</span></span>`;
 
     document.getElementById('detailClientName').innerText = req.fullName || 'Client';
     document.getElementById('detailClientEmail').innerHTML = req.workEmail 
@@ -578,23 +575,18 @@ function openRequestDetails(mongoId) {
         let html = '';
         if (req.fileName && req.fileKey) {
             const fileUrl = getClientFileUrl(req.fileKey);
-            const iconClass = getFileIconClass(req.fileName);
             html += `
                 <div class="file-preview-card">
-                    <div class="file-icon-box"><i class="fa-solid ${iconClass}"></i></div>
                     <div class="file-info-box">
                         <span class="file-title" title="${escapeHtml(req.fileName)}">${escapeHtml(req.fileName)}</span>
                         <span class="file-subtitle">Client Reference / Blueprint File</span>
                     </div>
-                    <a href="${fileUrl}" target="_blank" class="btn btn-primary btn-sm btn-download-file" download="${escapeHtml(req.fileName)}">
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Open / Download
-                    </a>
+                    <a href="${fileUrl}" target="_blank" class="btn btn-primary btn-sm btn-download-file" download="${escapeHtml(req.fileName)}">Open / Download</a>
                 </div>
             `;
         } else {
             html += `
                 <div class="no-file-alert">
-                    <i class="fa-solid fa-circle-info"></i>
                     <span>No reference file attached by client for this project request.</span>
                 </div>
             `;
@@ -603,12 +595,11 @@ function openRequestDetails(mongoId) {
         if (req.delivery && (req.delivery.fileName || req.delivery.externalUrl)) {
             html += `
                 <div class="file-preview-card" style="margin-top:0.75rem;border-color:#7dd3fc;background:#f0f9ff;">
-                    <div class="file-icon-box"><i class="fa-solid fa-cube"></i></div>
                     <div class="file-info-box">
                         <span class="file-title">${escapeHtml(req.delivery.fileName || 'External Model Link')}</span>
                         <span class="file-subtitle">Delivered to customer (${escapeHtml(req.orderId || req.requestCode || '')})${req.delivery.note ? ' — ' + escapeHtml(req.delivery.note) : ''}</span>
                     </div>
-                    ${req.delivery.fileId ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAdminDelivery('${escapeHtml(req.orderId || req._id)}', '${escapeHtml(req.delivery.fileName || 'model')}')"><i class="fa-solid fa-download"></i> Download</button>` : ''}
+                    ${req.delivery.fileId ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAdminDelivery('${escapeHtml(req.orderId || req._id)}', '${escapeHtml(req.delivery.fileName || 'model')}')">Download</button>` : ''}
                 </div>
             `;
         }
@@ -621,8 +612,8 @@ function openRequestDetails(mongoId) {
         if (status === 'Pending') {
             modalFooter.innerHTML = `
                 <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailsModal')">Close</button>
-                <button type="button" class="btn btn-reject btn-sm" onclick="handleModalDecision('${mongoId}', 'reject')"><i class="fa-solid fa-xmark"></i> Reject Request</button>
-                <button type="button" class="btn btn-accept btn-sm" onclick="handleModalDecision('${mongoId}', 'accept')"><i class="fa-solid fa-check"></i> Accept Request</button>
+                <button type="button" class="btn btn-reject btn-sm" onclick="handleModalDecision('${mongoId}', 'reject')">Reject Request</button>
+                <button type="button" class="btn btn-accept btn-sm" onclick="handleModalDecision('${mongoId}', 'accept')">Accept Request</button>
                 <button type="button" class="btn-deliver btn-sm" onclick="closeModal('requestDetailsModal'); openDeliverModelByRequest('${mongoId}')">Deliver Model</button>
             `;
         } else if (status !== 'Rejected') {
@@ -897,7 +888,11 @@ async function loadRequestsFromServer() {
         }
 
         const data = await response.json();
-        window.allProjectRequests = (data.success && Array.isArray(data.requests)) ? data.requests : [];
+        const rawReqs = (data.success && Array.isArray(data.requests)) ? data.requests : [];
+        window.allProjectRequests = [...rawReqs].sort((a, b) =>
+            (new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) ||
+            String(b._id || '').localeCompare(String(a._id || ''))
+        );
         renderOpsHub();
     } catch (error) {
         console.error('Could not load requests from server:', error);
@@ -1068,9 +1063,7 @@ function buildAdminProductCard(p) {
             <div class="asset-tags">${tagsHtml}</div>
             <div class="asset-footer">
                 <span class="asset-price">${p.price > 0 ? '₹' + escapeHtml(p.price) : 'Server'}</span>
-                <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(p._id)}')">
-                    <i class="fa-solid fa-trash"></i> Delete
-                </button>
+                <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(p._id)}')">Delete</button>
             </div>
         </div>
     `;
@@ -1103,9 +1096,7 @@ async function loadPublishedModelsFromServer() {
                 lwGrid.innerHTML = `
                     <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button" tabindex="0">
                         <div class="lw-banner-media lw-add-placeholder">
-                            <div class="lw-add-circle">
-                                <i class="fa-solid fa-plus"></i>
-                            </div>
+                            <div class="lw-add-circle">+</div>
                             <span class="lw-add-label">Add your latest work</span>
                             <span class="lw-add-sub">Click to upload a featured image or video to server</span>
                         </div>
@@ -1133,12 +1124,8 @@ async function loadPublishedModelsFromServer() {
                                 <div class="lw-banner-footer">
                                     <span class="lw-banner-link">Published to Customer Latest Work</span>
                                     <div style="display:flex;gap:0.5rem;">
-                                        <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('Latest Work')">
-                                            <i class="fa-solid fa-plus"></i> Add New
-                                        </button>
-                                        <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(item._id)}')">
-                                            <i class="fa-solid fa-trash"></i> Delete
-                                        </button>
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('Latest Work')">Add New</button>
+                                        <button type="button" class="btn btn-reject btn-sm" onclick="deletePublishedModel('${escapeHtml(item._id)}')">Delete</button>
                                     </div>
                                 </div>
                             </div>
@@ -1318,7 +1305,6 @@ function renderFilteredOrders() {
             <tr>
                 <td colspan="6" class="empty-queue-row">
                     <div class="empty-queue-content">
-                        <i class="fa-solid fa-box-open"></i>
                         <span>No customer orders match your current filter.</span>
                     </div>
                 </td>
@@ -1366,7 +1352,10 @@ function renderFilteredOrders() {
                     <span class="order-item-title" title="${escapeHtml(o.title)}">${escapeHtml(o.title)}</span>
                     <span class="order-item-sub">${escapeHtml(itemSub)}</span>
                 </td>
-                <td class="date-cell">${o.amount > 0 ? '₹' + escapeHtml(o.amount.toLocaleString()) : 'Free / Quote'}</td>
+                <td class="date-cell">
+                    ${o.amount > 0 ? '₹' + escapeHtml(o.amount.toLocaleString()) : 'Free / Quote'}
+                    ${o.amount > 0 ? `<span class="order-sub-code">${escapeHtml(o.paymentStatus || 'Unpaid')}</span>` : ''}
+                </td>
                 <td class="status-cell">
                     <div><span class="status-badge ${escapeHtml(statusClass)}"><span>${escapeHtml(o.status)}</span></span></div>
                     ${assetBadge}
@@ -1408,7 +1397,11 @@ async function loadAdminOrders() {
         const data = await res.json();
         if (!res.ok || !data.success) return;
 
-        window.allAdminOrders = data.orders || [];
+        const rawOrders = data.orders || [];
+        window.allAdminOrders = [...rawOrders].sort((a, b) =>
+            (new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) ||
+            String(b._id || '').localeCompare(String(a._id || ''))
+        );
         renderOpsHub();
     } catch (err) {
         console.warn('Could not load admin orders:', err.message);

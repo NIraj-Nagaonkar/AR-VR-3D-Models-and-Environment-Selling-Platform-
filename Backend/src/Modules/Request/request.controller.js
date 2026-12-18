@@ -42,7 +42,7 @@ const getRequests = async (req, res, next) => {
     const skip  = (page - 1) * limit;
 
     const [requests, total] = await Promise.all([
-      Request.find(filter).populate("user", "name email").sort({ createdAt: -1 }).skip(skip).limit(limit),
+      Request.find(filter).populate("user", "name email").sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
       Request.countDocuments(filter),
     ]);
 
@@ -56,7 +56,7 @@ const getRequests = async (req, res, next) => {
 // @route  GET /api/requests/mine   (authenticated customer)
 const getMyRequests = async (req, res, next) => {
   try {
-    const requests = await Request.find({ user: req.user._id }).sort({ createdAt: -1 });
+    const requests = await Request.find({ user: req.user._id }).sort({ createdAt: -1, _id: -1 });
     res.json({ success: true, count: requests.length, requests });
   } catch (err) {
     next(err);

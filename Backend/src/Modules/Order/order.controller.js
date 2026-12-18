@@ -5,9 +5,147 @@ const mongoose = require("mongoose");
 const Order = require("./order.model");
 const Product = require("../Product/product.model");
 const Request = require("../Request/request.model");
+const { getMySQLPool } = require("../../config/mysql");
 
 const VALID_ORDER_STATUSES = ["Placed", "Processing", "Completed", "Delivered", "Cancelled"];
 const DELIVERABLES_BUCKET = "deliverables";
+
+async function syncDirectOrdersToMySQL(orders, user, req) {
+  const pool = getMySQLPool();
+  if (!pool || !Array.isArray(orders) || orders.length === 0 || !user?._id) return;
+
+  let conn;
+  try {
+    const paymentId = generateCode("PAY");
+    const userId = String(user._id);
+    const userEmail = user.email || "customer@ather3d.com";
+    const totalAmount = Number(
+      orders.reduce((sum, o) => sum + (typeof o.amount === "number" ? o.amount : 0), 0).toFixed(2)
+    );
+    const isFree = totalAmount === 0;
+    const secret = process.env.PAYMENT_HMAC_SECRET || process.env.JWT_SECRET || "ather3d";
+    const sigToken = crypto
+      .createHmac("sha256", secret)
+      .update(`${paymentId}|${userId}|${totalAmount.toFixed(2)}|INR`)
+      .digest("hex");
+
+    const snapshot = {
+      mode: "orders",
+      existingOrders: orders.map((o, idx) => ({
+        lineNo: idx + 1,
+        mongoOrderId: String(o._id),
+        orderId: o.orderId,
+        title: o.title,
+        amount: Number((o.amount || 0).toFixed(2)),
+        quantity: o.quantity || 1,
+      })),
+    };
+
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const ipAddress = String(req?.ip || "").slice(0, 64);
+
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    await conn.query(
+      `INSERT INTO payment_intents
+       (payment_id, user_id, user_email, mode, amount, amount_captured, amount_refunded, currency, item_count, order_refs_json, signature_token, status, attempt_count, max_attempts, client_ip, expires_at, captured_at)
+       VALUES (?, ?, ?, 'orders', ?, ?, 0.00, 'INR', ?, ?, ?, ?, ?, 3, ?, ?, ?)`,
+      [
+        paymentId,
+        userId,
+        userEmail,
+        totalAmount,
+        isFree ? 0.0 : 0.0,
+        orders.length,
+        JSON.stringify(snapshot),
+        sigToken,
+        isFree ? "CAPTURED" : "PENDING",
+        isFree ? 1 : 0,
+        ipAddress,
+        expiresAt,
+        isFree ? new Date() : null,
+      ]
+    );
+
+    for (let i = 0; i < orders.length; i++) {
+      const ord = orders[i];
+      const qty = Math.max(1, parseInt(ord.quantity, 10) || 1);
+      const amt = Number((ord.amount || 0).toFixed(2));
+      const unitPrice = Number((amt / qty).toFixed(2));
+      await conn.query(
+        `INSERT INTO payment_intent_items
+         (payment_id, line_no, item_type, product_id, order_id, title, category, quantity, unit_price, line_amount)
+         VALUES (?, ?, 'order', ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          paymentId,
+          i + 1,
+          ord.product ? String(ord.product) : null,
+          ord.orderId,
+          String(ord.title || ord.orderId).slice(0, 200),
+          String(ord.category || "3D Model").slice(0, 80),
+          qty,
+          unitPrice,
+          amt,
+        ]
+      );
+    }
+
+    await conn.query(
+      `INSERT INTO payment_audit_logs
+       (payment_id, actor_user_id, actor_role, event_type, from_status, to_status, detail, ip_address)
+       VALUES (?, ?, ?, 'INTENT_CREATED', NULL, 'PENDING', ?, ?)`,
+      [paymentId, userId, user.role === "admin" ? "admin" : "customer", `Direct order intent (${orders.length} item) for ₹${totalAmount}`, ipAddress]
+    );
+
+    if (isFree) {
+      const attemptId = generateCode("ATT");
+      const gwRef = `GW-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+      await conn.query(
+        `INSERT INTO payment_attempts
+         (attempt_id, payment_id, attempt_no, idempotency_key, method, masked_account, amount, status, gateway_ref, ip_address, completed_at)
+         VALUES (?, ?, 1, ?, 'free', 'Free Showcase Order', 0.00, 'SUCCEEDED', ?, ?, NOW())`,
+        [attemptId, paymentId, `${paymentId}-free`, gwRef, ipAddress]
+      );
+
+      for (let i = 0; i < orders.length; i++) {
+        const ord = orders[i];
+        const txnId = generateCode("TXN");
+        await conn.query(
+          `INSERT INTO payment_transactions
+           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, refunded_amount, currency, idempotency_key, status, gateway_ref)
+           VALUES (?, ?, ?, ?, ?, ?, 'free', 'Free Showcase Order', 0.00, 0.00, 'INR', ?, 'CAPTURED', ?)`,
+          [txnId, paymentId, attemptId, ord.orderId, userId, userEmail, `${paymentId}-txn-${i}`, gwRef]
+        );
+        ord.paymentStatus = "Paid";
+        ord.paymentId = paymentId;
+        ord.transactionId = txnId;
+        await ord.save();
+      }
+
+      await conn.query(
+        `INSERT INTO payment_audit_logs
+         (payment_id, actor_user_id, actor_role, event_type, from_status, to_status, detail, ip_address)
+         VALUES (?, ?, ?, 'PAYMENT_VERIFIED', 'PENDING', 'CAPTURED', 'Free direct order captured in MySQL', ?)`,
+        [paymentId, userId, user.role === "admin" ? "admin" : "customer", ipAddress]
+      );
+    } else {
+      for (const ord of orders) {
+        ord.paymentId = paymentId;
+        await ord.save();
+      }
+    }
+
+    await conn.commit();
+  } catch (err) {
+    if (conn) {
+      try { await conn.rollback(); } catch { /* ignore */ }
+    }
+    console.warn("MySQL direct order sync failed:", err.message);
+  } finally {
+    if (conn) conn.release();
+  }
+}
 
 function getDeliverablesBucket() {
   if (!mongoose.connection || mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
@@ -158,10 +296,82 @@ const createOrder = async (req, res, next) => {
       notes: typeof notes === "string" ? notes.trim().slice(0, 500) : "",
     });
 
+    await syncDirectOrdersToMySQL([order], req.user, req);
+
     res.status(201).json({
       success: true,
       message: "Order placed successfully",
       order,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @route  POST /api/orders/checkout   (authenticated customer/admin)
+const checkoutCart = async (req, res, next) => {
+  try {
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (rawItems.length === 0 || rawItems.length > 50) {
+      return res.status(400).json({
+        success: false,
+        code: "VALIDATION_FAILED",
+        message: "Cart must contain between 1 and 50 items.",
+      });
+    }
+
+    const normalized = [];
+    for (const entry of rawItems) {
+      const productId = String(entry?.productId || "").trim();
+      const qty = Math.min(Math.max(parseInt(entry?.qty, 10) || 1, 1), 99);
+      if (!mongoose.Types.ObjectId.isValid(productId)) {
+        return res.status(400).json({
+          success: false,
+          code: "VALIDATION_FAILED",
+          message: "Invalid productId in cart.",
+        });
+      }
+      normalized.push({ productId, qty });
+    }
+
+    const uniqueIds = [...new Set(normalized.map((i) => i.productId))];
+    const products = await Product.find({ _id: { $in: uniqueIds }, status: "published" });
+    const productMap = new Map(products.map((p) => [String(p._id), p]));
+
+    if (productMap.size !== uniqueIds.length) {
+      return res.status(404).json({
+        success: false,
+        code: "NOT_FOUND",
+        message: "One or more models in your cart are no longer available.",
+      });
+    }
+
+    const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 500) : "";
+    const docs = normalized.map(({ productId, qty }) => {
+      const product = productMap.get(productId);
+      const unitPrice = typeof product.price === "number" ? product.price : 0;
+      return {
+        orderId: generateCode("ORD"),
+        user: req.user._id,
+        orderType: "catalog",
+        product: product._id,
+        title: product.title,
+        category: product.category || "3D Model",
+        previewUrl: product.previewUrl || product.thumbnailUrl || "",
+        mediaType: product.mediaType || "image",
+        quantity: qty,
+        amount: unitPrice * qty,
+        status: "Placed",
+        notes: notes || (qty > 1 ? `Cart checkout (Qty: ${qty})` : "Cart checkout"),
+      };
+    });
+
+    const orders = await Order.insertMany(docs);
+    await syncDirectOrdersToMySQL(orders, req.user, req);
+    res.status(201).json({
+      success: true,
+      message: `${orders.length} order${orders.length === 1 ? "" : "s"} placed successfully!`,
+      orders,
     });
   } catch (err) {
     next(err);
@@ -173,7 +383,7 @@ const getMyOrders = async (req, res, next) => {
   try {
     const orders = await Order.find({ user: req.user._id })
       .populate("request", "requestCode targetPlatform status")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1, _id: -1 });
     res.json({ success: true, count: orders.length, orders });
   } catch (err) {
     next(err);
@@ -196,7 +406,7 @@ const getOrders = async (req, res, next) => {
       Order.find(filter)
         .populate("user", "name email")
         .populate("request", "requestCode targetPlatform status")
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit),
       Order.countDocuments(filter),
@@ -417,6 +627,7 @@ module.exports = {
   generateCode,
   ensureOrderForRequest,
   createOrder,
+  checkoutCart,
   getMyOrders,
   getOrders,
   deliverOrder,

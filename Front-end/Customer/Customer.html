@@ -8,10 +8,11 @@
     <!-- Link to external CSS file -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="../shared/tokens.css">
-    <link rel="stylesheet" href="Customer.css?v=4">
+    <link rel="stylesheet" href="Customer.css?v=7">
+    <link rel="prefetch" href="/Customer/Cart.html">
     <link rel="prefetch" href="/Customer/Orders.html">
     <!-- JS as ES module so imports work -->
-    <script type="module" src="Customer.js?v=3"></script>
+    <script type="module" src="Customer.js?v=5"></script>
 </head>
 
 <body>
@@ -30,11 +31,9 @@
                 <a href="#models-2d">2D Models</a>
                 <a href="#models-3d">3D Models</a>
                 <a href="#environment">Environment</a>
-                <a href="/Customer/Orders.html" data-smooth-nav>Orders</a>
-                <a href="/Customer/Orders.html" data-smooth-nav class="mobile-only-link"><i
-                        class="fa-solid fa-receipt"></i> Orders &amp; Requests</a>
-                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link"><i
-                        class="fa-solid fa-right-from-bracket"></i> Sign Out</a>
+                <a href="/Customer/Cart.html" data-smooth-nav class="mobile-only-link">My Cart <span class="cart-count-badge" data-cart-badge>0</span></a>
+                <a href="/Customer/Orders.html" data-smooth-nav class="mobile-only-link">Orders &amp; Requests</a>
+                <a href="#" data-action="logout" class="mobile-only-link mobile-logout-link">Sign Out</a>
             </nav>
             <div class="nav-actions">
                 <!-- Account Profile Menu -->
@@ -58,6 +57,8 @@
                         <div class="dropdown-divider"></div>
 
                         <div class="dropdown-menu-links">
+                            <a href="/Customer/Cart.html" data-smooth-nav class="dropdown-item" id="accountMenuCart">My
+                                Cart <span class="cart-count-badge" data-cart-badge>0</span></a>
                             <a href="/Customer/Orders.html" data-smooth-nav class="dropdown-item"
                                 id="accountMenuOrders">Orders &amp; Requests</a>
                             <a href="#request-model" class="dropdown-item" id="accountMenuNewRequest">Request A

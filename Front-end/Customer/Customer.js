@@ -8,11 +8,13 @@
 import { requireLogin } from '../shared/guard.js';
 import { api, ApiError } from '../shared/api.js';
 import { showToast } from '../shared/ui/toast.js';
-import { escapeHtml, initCustomerNav, getOrdersCacheKey } from './customerShared.js';
+import { escapeHtml, initCustomerNav, getOrdersCacheKey, addToCart, getCartItems } from './customerShared.js';
 
 // Guard — must be logged in to view this page
 requireLogin();
 initCustomerNav();
+
+const catalogProductsMap = new Map();
 
 // ── Custom request form ─────────────────────────────────────────────
 const requestForm = document.querySelector('.request-form');
@@ -87,8 +89,13 @@ function renderModelCardHtml(p) {
     ? buildVideoTagHtml(mediaUrl, p.thumbnailUrl)
     : `<img src="${escapeHtml(mediaUrl)}" alt="${title}">`;
 
-  const orderBtnHtml = p._id
-    ? `<button type="button" class="btn-order-card" data-order-product-id="${escapeHtml(p._id)}">Order Model</button>`
+  if (p._id) catalogProductsMap.set(p._id, p);
+
+  const actionButtonsHtml = p._id
+    ? `<div class="card-cta-group">
+         <button type="button" class="btn-cart-card" data-add-cart-id="${escapeHtml(p._id)}">Add to Cart</button>
+         <button type="button" class="btn-order-card" data-order-product-id="${escapeHtml(p._id)}">Order Model</button>
+       </div>`
     : '';
 
   return `
@@ -104,7 +111,7 @@ function renderModelCardHtml(p) {
         <p>${desc}</p>
         <div class="card-actions-row">
           <a href="#request-model" class="card-link">Request Custom &rarr;</a>
-          ${orderBtnHtml}
+          ${actionButtonsHtml}
         </div>
       </div>
     </div>`;
@@ -112,26 +119,29 @@ function renderModelCardHtml(p) {
 
 async function placeCatalogOrder(productId, btnEl) {
   if (!productId || !btnEl) return;
-  const origText = btnEl.textContent;
-  btnEl.disabled = true;
-  btnEl.textContent = 'Ordering...';
+  const prod = catalogProductsMap.get(productId);
+  if (!prod) {
+    showToast('Model details are unavailable. Please refresh.', 'error');
+    return;
+  }
 
-  try {
-    const data = await api.post('/orders', { productId });
-    if (data.success && data.order?.orderId) {
-      showToast(`Order placed! Order ID: ${data.order.orderId}`, 'success', 6000);
-      btnEl.textContent = 'Ordered ✓';
-      prewarmOrdersCache();
-    } else {
-      showToast(data.message || 'Could not place order.', 'error');
-      btnEl.textContent = origText;
-      btnEl.disabled = false;
-    }
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return;
-    showToast(err.message || 'Order failed.', 'error');
-    btnEl.textContent = origText;
-    btnEl.disabled = false;
+  btnEl.disabled = true;
+  btnEl.textContent = 'Opening Payment...';
+
+  // Ensure the selected model is in Cart first; it only enters Order History after payment succeeds
+  const alreadyInCart = getCartItems().some(i => i.productId === prod._id);
+  if (!alreadyInCart) {
+    addToCart(prod);
+  }
+
+  showToast(`"${prod.title}" added to cart. Redirecting to payment...`, 'info', 2500);
+
+  const hasCrossDocVT = 'onpagereveal' in window && typeof CSS !== 'undefined' && CSS.supports?.('view-transition-name', 'customer-header');
+  if (!hasCrossDocVT) {
+    document.body.classList.add('page-leaving');
+    setTimeout(() => { window.location.href = '/Customer/Cart.html?pay=1'; }, 165);
+  } else {
+    window.location.href = '/Customer/Cart.html?pay=1';
   }
 }
 
@@ -150,6 +160,16 @@ function bindVideoCardHandlers(container) {
       if (!video) return;
       if (video.paused) video.play().catch(() => {});
       else video.pause();
+    });
+  });
+
+  container.querySelectorAll('[data-add-cart-id]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const prod = catalogProductsMap.get(btn.getAttribute('data-add-cart-id'));
+      if (!prod) return;
+      addToCart(prod);
+      showToast(`Added "${prod.title}" to cart.`, 'success', 3000);
     });
   });
 

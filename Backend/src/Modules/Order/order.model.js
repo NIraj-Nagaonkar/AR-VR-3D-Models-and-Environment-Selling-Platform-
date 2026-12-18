@@ -55,10 +55,28 @@ const orderSchema = new mongoose.Schema(
       min: 0,
       default: 0,
     },
+    quantity: {
+      type: Number,
+      min: 1,
+      default: 1,
+    },
     status: {
       type: String,
       enum: ["Placed", "Processing", "Completed", "Delivered", "Cancelled"],
       default: "Placed",
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["Unpaid", "Paid", "Refunded"],
+      default: "Unpaid",
+    },
+    paymentId: {
+      type: String,
+      default: "",
+    },
+    transactionId: {
+      type: String,
+      default: "",
     },
     notes: {
       type: String,

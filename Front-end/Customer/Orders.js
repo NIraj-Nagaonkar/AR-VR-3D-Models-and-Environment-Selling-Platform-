@@ -5,7 +5,7 @@
 import { requireLogin } from '../shared/guard.js';
 import { api, ApiError } from '../shared/api.js';
 import { showToast } from '../shared/ui/toast.js';
-import { escapeHtml, STATUS_BADGE, initCustomerNav, getOrdersCacheKey, renderDeliveryBoxHtml, bindDeliveryDownloadHandlers } from './customerShared.js';
+import { escapeHtml, STATUS_BADGE, initCustomerNav, getOrdersCacheKey, renderDeliveryBoxHtml, bindDeliveryDownloadHandlers, openPaymentGatewayModal } from './customerShared.js';
 
 requireLogin();
 initCustomerNav();
@@ -101,7 +101,6 @@ function renderOrderList(orders) {
   if (!orders.length) {
     container.innerHTML = `
       <div class="empty-state" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
-        <i class="fa-solid fa-box-open"></i>
         <p>No orders match your filter yet. Order a model from the catalog or submit a custom request.</p>
       </div>`;
     return;
@@ -110,7 +109,7 @@ function renderOrderList(orders) {
   container.innerHTML = orders.map(o => {
     const badgeClass = STATUS_BADGE[o.status] || 'badge-pending';
     const thumbUrl = getSafeThumbUrl(o.previewUrl);
-    let thumbHtml = `<i class="fa-solid fa-cube"></i>`;
+    let thumbHtml = `<span style="font-size:13px;font-weight:700;letter-spacing:0.5px;">3D</span>`;
     if (thumbUrl) {
       thumbHtml = o.mediaType === 'video'
         ? `<video muted playsinline preload="metadata" src="${escapeHtml(thumbUrl)}#t=0.5"></video>`
@@ -119,6 +118,12 @@ function renderOrderList(orders) {
     const typeLabel = o.orderType === 'custom_request' ? 'Custom Commission' : 'Catalog Order';
     const priceLabel = o.amount > 0 ? `₹${escapeHtml(o.amount.toLocaleString())}` : 'Showcase / Free';
     const reqPill = o.request?.requestCode ? renderIdPill('Request ID', o.request.requestCode, false) : '';
+    const txnPill = o.transactionId ? renderIdPill('Txn ID', o.transactionId, false) : '';
+    const payStatus = o.paymentStatus || 'Unpaid';
+    const payBadgeClass = payStatus === 'Paid' ? 'badge-accepted' : payStatus === 'Refunded' ? 'badge-rejected' : 'badge-pending';
+    const payNowBtn = o.amount > 0 && payStatus !== 'Paid' && o.status !== 'Cancelled'
+      ? `<button type="button" class="btn-order-card" style="padding:5px 12px;font-size:12px;" data-pay-order-id="${escapeHtml(o.orderId)}">Pay Now</button>`
+      : '';
     const deliveryHtml = renderDeliveryBoxHtml(o.delivery, o.orderId || o._id);
 
     return `
@@ -128,26 +133,48 @@ function renderOrderList(orders) {
           <div class="id-badges-row">
             ${renderIdPill('Order ID', o.orderId || o._id, true)}
             ${reqPill}
+            ${txnPill}
             <span class="model-badge">${escapeHtml(typeLabel)}</span>
             <span class="model-badge">${escapeHtml(o.category || '3D Model')}</span>
+            ${o.quantity > 1 ? `<span class="model-badge">Qty: ${escapeHtml(o.quantity)}</span>` : ''}
           </div>
           <div class="order-title">${escapeHtml(o.title)}</div>
           <div class="order-meta-line">
-            <span><i class="fa-regular fa-calendar"></i> ${escapeHtml(formatDate(o.createdAt))}</span>
-            ${o.targetPlatform ? `<span><i class="fa-solid fa-vr-cardboard"></i> ${escapeHtml(o.targetPlatform)}</span>` : ''}
+            <span>${escapeHtml(formatDate(o.createdAt))}</span>
+            ${o.targetPlatform ? `<span>${escapeHtml(o.targetPlatform)}</span>` : ''}
           </div>
           ${o.notes ? `<p class="req-note" style="margin-top:8px;margin-bottom:0;"><strong>Details:</strong> ${escapeHtml(o.notes)}</p>` : ''}
           ${deliveryHtml}
         </div>
         <div class="order-right">
           <span class="badge ${badgeClass}">${escapeHtml(o.status || 'Placed')}</span>
+          <span class="badge ${payBadgeClass}">${escapeHtml(payStatus)}</span>
           <span class="order-price">${priceLabel}</span>
+          ${payNowBtn}
         </div>
       </div>`;
   }).join('');
 
   container.querySelectorAll('[data-copy-id]').forEach(btn => {
     btn.addEventListener('click', () => copyCode(btn.getAttribute('data-copy-id')));
+  });
+  container.querySelectorAll('[data-pay-order-id]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const orderId = btn.getAttribute('data-pay-order-id');
+      try {
+        await openPaymentGatewayModal({
+          orderIds: [orderId],
+          onSuccess: async (res) => {
+            showToast(res.message || `Payment confirmed for ${orderId}`, 'success', 4500);
+            await loadHistory();
+          },
+        });
+      } catch (err) {
+        if (err.message !== 'PAYMENT_CANCELLED') {
+          showToast(err.message || 'Payment failed.', 'error');
+        }
+      }
+    });
   });
   bindDeliveryDownloadHandlers(container);
 }
@@ -159,7 +186,6 @@ function renderRequestList(requests) {
   if (!requests.length) {
     container.innerHTML = `
       <div class="empty-state" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
-        <i class="fa-regular fa-folder-open"></i>
         <p>No custom requests found.</p>
       </div>`;
     return;
@@ -173,7 +199,7 @@ function renderRequestList(requests) {
     const safeSpecs = escapeHtml(rawSpecs.slice(0, 220) + (rawSpecs.length > 220 ? '…' : ''));
     const note = r.adminNote ? `<p class="req-note"><strong>Admin note:</strong> ${escapeHtml(r.adminNote)}</p>` : '';
     const quote = r.quotedPrice != null ? `<p class="req-quote"><strong>Quoted price:</strong> ₹${escapeHtml(r.quotedPrice.toLocaleString())}</p>` : '';
-    const fileTag = r.fileName ? `<span class="req-file-tag"><i class="fa-solid fa-paperclip"></i> ${escapeHtml(r.fileName)}</span>` : '';
+    const fileTag = r.fileName ? `<span class="req-file-tag">${escapeHtml(r.fileName)}</span>` : '';
     const orderBadge = r.orderId
       ? renderIdPill('Order ID', r.orderId, true)
       : `<span class="id-pill" style="color:#64748b;font-weight:500;">Order ID: Pending Approval</span>`;
@@ -205,6 +231,14 @@ function renderRequestList(requests) {
   bindDeliveryDownloadHandlers(container);
 }
 
+function sortNewestFirst(items) {
+  return [...(Array.isArray(items) ? items : [])].sort((a, b) => {
+    const dt = new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+    if (dt !== 0) return dt;
+    return String(b?._id || '').localeCompare(String(a?._id || ''));
+  });
+}
+
 async function loadHistory() {
   const orderList = document.getElementById('order-history-list');
   const reqList = document.getElementById('request-history-list');
@@ -213,8 +247,8 @@ async function loadHistory() {
   try {
     const cached = JSON.parse(sessionStorage.getItem(getOrdersCacheKey()) || 'null');
     if (cached && (Array.isArray(cached.orders) || Array.isArray(cached.requests))) {
-      allOrders = cached.orders || [];
-      allRequests = cached.requests || [];
+      allOrders = sortNewestFirst(cached.orders);
+      allRequests = sortNewestFirst(cached.requests);
       updateStats();
       renderFiltered();
       renderedCache = true;
@@ -232,8 +266,8 @@ async function loadHistory() {
       api.get('/requests/mine'),
     ]);
 
-    allOrders = ordData.success && Array.isArray(ordData.orders) ? ordData.orders : [];
-    allRequests = reqData.success && Array.isArray(reqData.requests) ? reqData.requests : [];
+    allOrders = sortNewestFirst(ordData.success && Array.isArray(ordData.orders) ? ordData.orders : []);
+    allRequests = sortNewestFirst(reqData.success && Array.isArray(reqData.requests) ? reqData.requests : []);
 
     try {
       sessionStorage.setItem(getOrdersCacheKey(), JSON.stringify({ orders: allOrders, requests: allRequests }));

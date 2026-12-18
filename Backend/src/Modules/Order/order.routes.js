@@ -5,6 +5,7 @@ const router = express.Router();
 const { authenticate, requireRole } = require("../../middleware/authenticate");
 const {
   createOrder,
+  checkoutCart,
   getMyOrders,
   getOrders,
   deliverOrder,
@@ -28,6 +29,7 @@ const uploadDelivery = multer({
 });
 
 router.post("/",                              authenticate,                       createOrder);
+router.post("/checkout",                      authenticate,                       checkoutCart);
 router.get("/mine",                           authenticate,                       getMyOrders);
 router.get("/",                               authenticate, requireRole("admin"), getOrders);
 router.post("/:identifier/deliver",           authenticate, requireRole("admin"), uploadDelivery.single("modelFile"), deliverOrder);

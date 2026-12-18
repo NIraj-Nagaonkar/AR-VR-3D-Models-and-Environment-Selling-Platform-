@@ -5,6 +5,7 @@ const cors    = require("cors");
 const helmet  = require("helmet");
 const rateLimit = require("express-rate-limit");
 const connectDB    = require("./config/db");
+const { initMySQL, isMySQLConnected } = require("./config/mysql");
 const errorHandler = require("./middleware/errorHandler");
 
 // ── Environment ───────────────────────────────────────────────────────────────
@@ -27,6 +28,7 @@ if (!process.env.MONGO_URI) {
 
 // ── Database ──────────────────────────────────────────────────────────────────
 connectDB();
+initMySQL();
 
 const app = express();
 
@@ -118,6 +120,7 @@ const lumaRoutes    = require("./Modules/Luma/luma.routes");
 const agentRoutes   = require("./Modules/Agent/agent.routes");
 const mediaRoutes   = require("./Modules/Media/media.routes");
 const orderRoutes   = require("./Modules/Order/order.routes");
+const paymentRoutes = require("./Modules/Payment/payment.routes");
 
 app.use("/api/users",    authLimiter, userRoutes);
 app.use("/api/products", productRoutes);
@@ -127,6 +130,7 @@ app.use("/api/luma",     lumaRoutes);
 app.use("/api/agent",    agentRoutes);
 app.use("/api/media",    mediaRoutes);
 app.use("/api/orders",   orderRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // ── Static files ──────────────────────────────────────────────────────────────
 const frontendDir = path.join(__dirname, "..", "..", "Front-end");
@@ -146,11 +150,17 @@ app.get("/signup",    (req, res) => res.redirect("/Login/sign-up.html"));
 app.get("/admin",     (req, res) => res.redirect("/Admin/Admin.html"));
 app.get("/workspace", (req, res) => res.redirect("/Admin/Workspace.html"));
 app.get("/customer",  (req, res) => res.redirect("/Customer/Customer.html"));
+app.get("/cart",      (req, res) => res.redirect("/Customer/Cart.html"));
 app.get("/orders",    (req, res) => res.redirect("/Customer/Orders.html"));
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get("/api/health", (req, res) => {
-  res.json({ success: true, message: "Ather3D API is running", timestamp: new Date().toISOString() });
+  res.json({
+    success: true,
+    message: "Ather3D API is running",
+    mysql: isMySQLConnected(),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // ── 404 for unhandled API requests ──────────────────────────────────────────

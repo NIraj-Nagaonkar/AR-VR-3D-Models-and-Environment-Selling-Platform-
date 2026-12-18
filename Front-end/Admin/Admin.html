@@ -10,7 +10,7 @@
     <!-- Include FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Link External Stylesheet (Sky Blue & White Theme) -->
-    <link rel="stylesheet" href="Admin.css?v=skyblue4">
+    <link rel="stylesheet" href="Admin.css?v=skyblue5">
 </head>
 
 <body>
@@ -18,7 +18,7 @@
     <!-- Navigation Header -->
     <header>
         <div class="nav-container">
-            <a href="#" class="logo"><i class="fa-solid fa-cube"></i>Aether<span>3D</span></a>
+            <a href="#" class="logo">Aether<span>3D</span></a>
 
             <nav class="admin-nav-links" aria-label="Admin Sections">
                 <a href="#assets" class="admin-nav-link"
@@ -30,8 +30,7 @@
             </nav>
 
             <div class="nav-actions">
-                <button class="btn btn-outline btn-sm btn-settings-nav" onclick="openSettingsModal()"><i
-                        class="fa-solid fa-gear"></i> Settings</button>
+                <button class="btn btn-outline btn-sm btn-settings-nav" onclick="openSettingsModal()">Settings</button>
                 <!-- 3-line Hamburger Menu Button -->
                 <button class="menu-toggle" onclick="toggleMenuDropdown()" aria-label="Menu">
                     <span></span>
@@ -175,7 +174,7 @@
                         <h2 class="lw-section-title">Latest Work</h2>
                     </div>
                     <button type="button" class="btn btn-primary btn-sm" onclick="openUploadModelModal('Latest Work')">
-                        <i class="fa-solid fa-plus"></i> Add Latest Work
+                        Add Latest Work
                     </button>
                 </div>
             </div>
@@ -184,9 +183,7 @@
                 <div class="lw-banner-card lw-empty-card" onclick="openUploadModelModal('Latest Work')" role="button"
                     tabindex="0">
                     <div class="lw-banner-media lw-add-placeholder">
-                        <div class="lw-add-circle">
-                            <i class="fa-solid fa-plus"></i>
-                        </div>
+                        <div class="lw-add-circle">+</div>
                         <span class="lw-add-label">Add your latest work</span>
                         <span class="lw-add-sub">Click to upload a featured image or video to server</span>
                     </div>
@@ -285,7 +282,6 @@
                             <tr id="emptyQueueRow">
                                 <td colspan="6" class="empty-queue-row">
                                     <div class="empty-queue-content">
-                                        <i class="fa-regular fa-folder-open"></i>
                                         <span>Loading incoming requests...</span>
                                     </div>
                                 </td>
@@ -314,7 +310,6 @@
                             <tr>
                                 <td colspan="6" class="empty-queue-row">
                                     <div class="empty-queue-content">
-                                        <i class="fa-solid fa-box-open"></i>
                                         <span>Loading customer orders...</span>
                                     </div>
                                 </td>
@@ -331,7 +326,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content-box settings-modal-box">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-user-shield"></i> Administrator Account &amp; System</h3>
+                <h3>Administrator Account &amp; System</h3>
                 <button class="close-drawer-btn" onclick="closeModal('settingsModal')"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
@@ -340,15 +335,15 @@
             <div class="settings-nav-tabs">
                 <button type="button" class="settings-tab-btn active" id="tabBtnProfile"
                     onclick="switchSettingsTab('profile')">
-                    <i class="fa-solid fa-user-gear"></i> Account Profile
+                    Account Profile
                 </button>
                 <button type="button" class="settings-tab-btn" id="tabBtnSession"
                     onclick="switchSettingsTab('session')">
-                    <i class="fa-solid fa-server"></i> System &amp; Session
+                    System &amp; Session
                 </button>
                 <button type="button" class="settings-tab-btn" id="tabBtnSecurity"
                     onclick="switchSettingsTab('security')">
-                    <i class="fa-solid fa-shield-halved"></i> Security &amp; Access
+                    Security &amp; Access
                 </button>
             </div>
 
@@ -365,22 +360,19 @@
                             <div class="admin-hero-meta">
                                 <div class="admin-hero-title-row">
                                     <h4 id="adminModalNameDisplay">Admin</h4>
-                                    <span class="admin-verified-tag"><i class="fa-solid fa-circle-check"></i> Verified
-                                        Admin</span>
+                                    <span class="admin-verified-tag">Verified Admin</span>
                                 </div>
                                 <span class="admin-hero-email" id="adminModalEmailDisplay">ather3dadmin@gmail.com</span>
                                 <div class="admin-hero-badges">
-                                    <span class="admin-badge-pill"><i class="fa-solid fa-key"></i> Full RBAC Level
-                                        1</span>
-                                    <span class="admin-badge-pill"><i class="fa-solid fa-clock"></i> 8-Hour JWT
-                                        Session</span>
+                                    <span class="admin-badge-pill">Full RBAC Level 1</span>
+                                    <span class="admin-badge-pill">8-Hour JWT Session</span>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Editable Profile Details -->
                         <div class="admin-form-section">
-                            <h5 class="form-section-title"><i class="fa-solid fa-id-card"></i> Account Information</h5>
+                            <h5 class="form-section-title">Account Information</h5>
                             <div class="admin-form-grid">
                                 <div class="modal-group">
                                     <label for="profileName">Full Display Name</label>
@@ -402,14 +394,11 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-danger btn-sm" onclick="logoutAdmin()">
-                            <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
-                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="logoutAdmin()">Sign Out</button>
                         <div style="flex: 1;"></div>
                         <button type="button" class="btn btn-outline btn-sm"
                             onclick="closeModal('settingsModal')">Close</button>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-check"></i> Save
-                            Changes</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
                     </div>
                 </form>
             </div>
@@ -420,19 +409,17 @@
                     <!-- Active Session Card -->
                     <div class="session-active-card">
                         <div class="session-status-row">
-                            <span class="session-status-badge"><i class="fa-solid fa-circle"></i> Active Session</span>
+                            <span class="session-status-badge">Active Session</span>
                             <span class="session-id-text">ID: SES-8921-X</span>
                         </div>
                         <div class="session-meta-grid">
                             <div class="session-meta-item">
                                 <span class="session-meta-label">Device &amp; OS</span>
-                                <span class="session-meta-val"><i class="fa-brands fa-windows"></i> Windows 11 ·
-                                    Desktop</span>
+                                <span class="session-meta-val">Windows 11 · Desktop</span>
                             </div>
                             <div class="session-meta-item">
                                 <span class="session-meta-label">Browser Engine</span>
-                                <span class="session-meta-val"><i class="fa-brands fa-chrome"></i> Chrome / WebGL
-                                    2.0</span>
+                                <span class="session-meta-val">Chrome / WebGL 2.0</span>
                             </div>
                             <div class="session-meta-item">
                                 <span class="session-meta-label">Host Address</span>
@@ -448,13 +435,12 @@
                     <!-- Session Activity Logs -->
                     <div class="session-logs-container">
                         <div class="session-logs-header">
-                            <h5><i class="fa-solid fa-list-check"></i> Recent Activity Logs</h5>
+                            <h5>Recent Activity Logs</h5>
                             <button type="button" class="clear-logs-btn" onclick="clearSessionLogs()">Clear
                                 Logs</button>
                         </div>
                         <div class="session-logs-list" id="sessionLogsList">
                             <div class="session-log-entry">
-                                <div class="log-entry-icon"><i class="fa-solid fa-key"></i></div>
                                 <div class="log-entry-content">
                                     <span class="log-entry-title">Admin Authentication Verified</span>
                                     <span class="log-entry-desc">JWT token authorized for Lead Spatial
@@ -463,7 +449,6 @@
                                 <span class="log-entry-time">Active</span>
                             </div>
                             <div class="session-log-entry">
-                                <div class="log-entry-icon"><i class="fa-solid fa-inbox"></i></div>
                                 <div class="log-entry-content">
                                     <span class="log-entry-title">Project Request Queue Synced</span>
                                     <span class="log-entry-desc">Loaded incoming client model specifications</span>
@@ -471,7 +456,6 @@
                                 <span class="log-entry-time">15m ago</span>
                             </div>
                             <div class="session-log-entry">
-                                <div class="log-entry-icon"><i class="fa-solid fa-cube"></i></div>
                                 <div class="log-entry-content">
                                     <span class="log-entry-title">3D WebGL Canvas Initialized</span>
                                     <span class="log-entry-desc">Three.js hardware acceleration running</span>
@@ -484,8 +468,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline btn-sm"
                         onclick="closeModal('settingsModal')">Close</button>
-                    <button type="button" class="btn btn-reject btn-sm" onclick="logoutAdmin()"><i
-                            class="fa-solid fa-arrow-right-from-bracket"></i> End Session &amp; Log Out</button>
+                    <button type="button" class="btn btn-reject btn-sm" onclick="logoutAdmin()">End Session &amp; Log Out</button>
                 </div>
             </div>
 
@@ -495,7 +478,7 @@
                     <div class="modal-body">
                         <!-- Password Management -->
                         <div class="security-card">
-                            <h5><i class="fa-solid fa-lock"></i> Update Account Password</h5>
+                            <h5>Update Account Password</h5>
                             <div class="modal-group" style="margin-top: 0.75rem;">
                                 <label for="currentPassword">Current Password</label>
                                 <input type="password" id="currentPassword" placeholder="••••••••••••">
@@ -514,7 +497,7 @@
 
                         <!-- Security & Privacy Toggles -->
                         <div class="security-card" style="margin-top: 1rem;">
-                            <h5><i class="fa-solid fa-shield-halved"></i> Security &amp; Privacy Preferences</h5>
+                            <h5>Security &amp; Privacy Preferences</h5>
 
                             <div class="security-toggle-item">
                                 <div class="toggle-text">
@@ -553,8 +536,7 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline btn-sm"
                             onclick="closeModal('settingsModal')">Close</button>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-shield-check"></i>
-                            Save Security &amp; Privacy</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Security &amp; Privacy</button>
                     </div>
                 </form>
             </div>
@@ -565,7 +547,7 @@
     <div class="modal-overlay" id="requestDetailsModal">
         <div class="modal-content-box request-details-modal-box">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-file-circle-check"></i> Project Request Details</h3>
+                <h3>Project Request Details</h3>
                 <button class="close-drawer-btn" onclick="closeModal('requestDetailsModal')"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
@@ -600,7 +582,6 @@
                 <!-- Client Custom Description Section -->
                 <div class="detail-section-block">
                     <div class="detail-section-title">
-                        <i class="fa-solid fa-align-left"></i>
                         <span>Client Custom Description</span>
                     </div>
                     <div class="custom-description-box" id="detailDescriptionText">
@@ -611,7 +592,6 @@
                 <!-- Client Sent File Section -->
                 <div class="detail-section-block">
                     <div class="detail-section-title">
-                        <i class="fa-solid fa-paperclip"></i>
                         <span>Client Sent File / Blueprint</span>
                     </div>
                     <div class="client-file-container" id="detailFileContainer">
@@ -630,7 +610,7 @@
     <div class="modal-overlay" id="uploadModelModal">
         <div class="modal-content-box settings-modal-box">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-cloud-arrow-up"></i> Upload Model Media to Server</h3>
+                <h3>Upload Model Media to Server</h3>
                 <button class="close-drawer-btn" onclick="closeModal('uploadModelModal')"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
@@ -685,9 +665,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline btn-sm"
                         onclick="closeModal('uploadModelModal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm" id="uploadModelSubmitBtn">
-                        <i class="fa-solid fa-database"></i> Upload &amp; Publish
-                    </button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="uploadModelSubmitBtn">Upload &amp; Publish</button>
                 </div>
             </form>
         </div>
@@ -697,7 +675,7 @@
     <div class="modal-overlay" id="deliverModelModal">
         <div class="modal-content-box settings-modal-box">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-upload"></i> Deliver Model to Customer</h3>
+                <h3>Deliver Model to Customer</h3>
                 <button class="close-drawer-btn" onclick="closeModal('deliverModelModal')"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
@@ -735,9 +713,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline btn-sm"
                         onclick="closeModal('deliverModelModal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm" id="deliverModelSubmitBtn">
-                        <i class="fa-solid fa-upload"></i> Upload &amp; Deliver
-                    </button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="deliverModelSubmitBtn">Upload &amp; Deliver</button>
                 </div>
             </form>
         </div>
@@ -746,7 +722,7 @@
     <!-- Floating Right-Side AI Assistant Chat Drawer -->
     <div class="ai-chat-drawer" id="aiChatDrawer">
         <div class="chat-drawer-header">
-            <h3><i class="fa-solid fa-microchip"></i> Aether 3D <span>AI Core</span></h3>
+            <h3>Aether 3D <span>AI Core</span></h3>
             <button class="close-drawer-btn" onclick="toggleAiChatDrawer()"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-drawer-messages" id="chatMessages">
@@ -760,7 +736,7 @@
     </div>
 
     <!-- Include External Script File -->
-    <script src="Admin.js?v=7"></script>
+    <script src="Admin.js?v=9"></script>
 </body>
 
 </html>
