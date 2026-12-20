@@ -1,13 +1,14 @@
 /**
  * shared/api.js
  * Central fetch wrapper — all API calls go through here.
- * - Automatically attaches Authorization: Bearer <token>
+ * - Relies on httpOnly session cookie (credentials: 'same-origin')
+ * - Automatically attaches X-CSRF-Token on state-changing requests
  * - Sends JSON or FormData
  * - Maps { success:false, code, message } to typed errors
  * - Handles 401 → redirect to login with ?next= return path
  */
 
-import { getToken, clearSession } from './auth.js';
+import { getCsrfToken, clearSession } from './auth.js';
 import { showToast } from './ui/toast.js';
 
 export class ApiError extends Error {
@@ -18,10 +19,14 @@ export class ApiError extends Error {
   }
 }
 
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
 async function request(method, path, body = null) {
-  const token   = getToken();
   const headers = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (UNSAFE_METHODS.has(method)) {
+    const csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+  }
 
   let bodyInit;
   if (body instanceof FormData) {
@@ -34,7 +39,13 @@ async function request(method, path, body = null) {
 
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: bodyInit, cache: 'no-store' });
+    res = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: bodyInit,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
   } catch (err) {
     throw new ApiError('NETWORK_ERROR', 'Cannot reach the server. Check that it is running.', 0);
   }

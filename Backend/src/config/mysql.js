@@ -1,4 +1,5 @@
 const mysql = require("mysql2/promise");
+const { logger } = require("./logger");
 
 let pool = null;
 let mysqlConnected = false;
@@ -101,12 +102,18 @@ async function ensureSchema(dbPool, dbName) {
   await ensureColumn(dbPool, dbName, "payment_intents", "last_failure_reason", "ADD COLUMN last_failure_reason VARCHAR(255) NULL AFTER max_attempts");
   await ensureColumn(dbPool, dbName, "payment_intents", "client_ip", "ADD COLUMN client_ip VARCHAR(64) NOT NULL DEFAULT '' AFTER last_failure_reason");
   await ensureColumn(dbPool, dbName, "payment_intents", "captured_at", "ADD COLUMN captured_at DATETIME NULL AFTER expires_at");
+  await ensureColumn(dbPool, dbName, "payment_intents", "amount_paise", "ADD COLUMN amount_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER amount");
+  await ensureColumn(dbPool, dbName, "payment_intents", "amount_captured_paise", "ADD COLUMN amount_captured_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER amount_captured");
+  await ensureColumn(dbPool, dbName, "payment_intents", "amount_refunded_paise", "ADD COLUMN amount_refunded_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER amount_refunded");
   await dbPool.query(`
     ALTER TABLE payment_intents
     MODIFY COLUMN currency CHAR(3) NOT NULL DEFAULT 'INR',
     MODIFY COLUMN status ENUM('PENDING','PROCESSING','CAPTURED','FAILED','EXPIRED','CANCELLED','PARTIALLY_REFUNDED','REFUNDED') NOT NULL DEFAULT 'PENDING'
   `);
   await dbPool.query(`UPDATE payment_intents SET amount_captured = amount WHERE status = 'CAPTURED' AND amount_captured = 0 AND amount > 0`);
+  await dbPool.query(`UPDATE payment_intents SET amount_paise = ROUND(amount * 100) WHERE amount_paise = 0 AND amount > 0`);
+  await dbPool.query(`UPDATE payment_intents SET amount_captured_paise = ROUND(amount_captured * 100) WHERE amount_captured_paise = 0 AND amount_captured > 0`);
+  await dbPool.query(`UPDATE payment_intents SET amount_refunded_paise = ROUND(amount_refunded * 100) WHERE amount_refunded_paise = 0 AND amount_refunded > 0`);
 
   // 2. payment_intent_items
   await dbPool.query(`
@@ -133,6 +140,10 @@ async function ensureSchema(dbPool, dbName) {
       CONSTRAINT chk_item_ref    CHECK (product_id IS NOT NULL OR order_id IS NOT NULL)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
+  await ensureColumn(dbPool, dbName, "payment_intent_items", "unit_price_paise", "ADD COLUMN unit_price_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER unit_price");
+  await ensureColumn(dbPool, dbName, "payment_intent_items", "line_amount_paise", "ADD COLUMN line_amount_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER line_amount");
+  await dbPool.query(`UPDATE payment_intent_items SET unit_price_paise = ROUND(unit_price * 100) WHERE unit_price_paise = 0 AND unit_price > 0`);
+  await dbPool.query(`UPDATE payment_intent_items SET line_amount_paise = ROUND(line_amount * 100) WHERE line_amount_paise = 0 AND line_amount > 0`);
 
   // 3. payment_attempts
   await dbPool.query(`
@@ -163,6 +174,9 @@ async function ensureSchema(dbPool, dbName) {
         REFERENCES payment_intents (payment_id) ON UPDATE CASCADE ON DELETE RESTRICT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
+  await ensureIndex(dbPool, dbName, "payment_attempts", "uq_attempt_idem", "ADD UNIQUE KEY uq_attempt_idem (idempotency_key)");
+  await ensureColumn(dbPool, dbName, "payment_attempts", "amount_paise", "ADD COLUMN amount_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER amount");
+  await dbPool.query(`UPDATE payment_attempts SET amount_paise = ROUND(amount * 100) WHERE amount_paise = 0 AND amount > 0`);
 
   // 4. payment_transactions
   await dbPool.query(`
@@ -204,7 +218,12 @@ async function ensureSchema(dbPool, dbName) {
     MODIFY COLUMN currency CHAR(3) NOT NULL DEFAULT 'INR',
     MODIFY COLUMN status ENUM('CAPTURED','FAILED','PARTIALLY_REFUNDED','REFUNDED') NOT NULL DEFAULT 'CAPTURED'
   `);
+  await ensureIndex(dbPool, dbName, "payment_transactions", "uq_txn_idem", "ADD UNIQUE KEY uq_txn_idem (idempotency_key)");
   await ensureIndex(dbPool, dbName, "payment_transactions", "uq_txn_payment_order", "ADD UNIQUE KEY uq_txn_payment_order (payment_id, order_id)");
+  await ensureColumn(dbPool, dbName, "payment_transactions", "amount_paise", "ADD COLUMN amount_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER amount");
+  await ensureColumn(dbPool, dbName, "payment_transactions", "refunded_amount_paise", "ADD COLUMN refunded_amount_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER refunded_amount");
+  await dbPool.query(`UPDATE payment_transactions SET amount_paise = ROUND(amount * 100) WHERE amount_paise = 0 AND amount > 0`);
+  await dbPool.query(`UPDATE payment_transactions SET refunded_amount_paise = ROUND(refunded_amount * 100) WHERE refunded_amount_paise = 0 AND refunded_amount > 0`);
 
   // 5. payment_refunds
   await dbPool.query(`
@@ -232,6 +251,8 @@ async function ensureSchema(dbPool, dbName) {
       CONSTRAINT chk_refund_amount CHECK (amount > 0)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
+  await ensureColumn(dbPool, dbName, "payment_refunds", "amount_paise", "ADD COLUMN amount_paise BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER amount");
+  await dbPool.query(`UPDATE payment_refunds SET amount_paise = ROUND(amount * 100) WHERE amount_paise = 0 AND amount > 0`);
 
   // 6. payment_gateway_events
   await dbPool.query(`
@@ -347,11 +368,11 @@ async function initMySQL() {
     await ensureSchema(pool, dbName);
     startExpirySweeper(pool);
     mysqlConnected = true;
-    console.log(`MySQL connected: ${process.env.MYSQL_HOST || "127.0.0.1"} | Database: ${dbName}`);
+    logger.info({ host: process.env.MYSQL_HOST || "127.0.0.1", database: dbName }, "MySQL connected");
     return pool;
   } catch (err) {
     mysqlConnected = false;
-    console.warn(`MySQL connection unavailable (${err.code || err.message}). Check MYSQL_USER / MYSQL_PASSWORD in .env.`);
+    logger.warn({ code: err.code, message: err.message }, "MySQL connection unavailable; check MYSQL_USER / MYSQL_PASSWORD in .env");
     return null;
   }
 }

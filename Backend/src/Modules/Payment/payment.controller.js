@@ -4,27 +4,23 @@ const Order = require("../Order/order.model");
 const Product = require("../Product/product.model");
 const { generateCode } = require("../Order/order.controller");
 const { getMySQLPool } = require("../../config/mysql");
+const {
+  getWebhookSecret,
+  signIntent,
+  computeHmacHex,
+  verifySignatureHex,
+} = require("./payment.secret");
+const {
+  rupeesToPaise,
+  paiseToRupees,
+  multiplyPaise,
+  rowPaise,
+  formatPaiseINR,
+} = require("./money");
 
 const INTENT_TTL_MINUTES = 15;
 const ALLOWED_METHODS = new Set(["card", "upi", "netbanking", "free"]);
 const ALLOWED_BANKS = new Set(["HDFC", "ICICI", "SBI", "AXIS", "KOTAK", "YES", "OTHER"]);
-
-function getHmacSecret() {
-  return process.env.PAYMENT_HMAC_SECRET || process.env.JWT_SECRET;
-}
-
-function signIntent({ paymentId, userId, amount, currency = "INR" }) {
-  const payload = `${paymentId}|${userId}|${Number(amount).toFixed(2)}|${currency}`;
-  return crypto.createHmac("sha256", getHmacSecret()).update(payload).digest("hex");
-}
-
-function verifyIntentSignature(expectedHex, providedHex) {
-  if (!expectedHex || !providedHex || typeof providedHex !== "string") return false;
-  const a = Buffer.from(expectedHex, "utf8");
-  const b = Buffer.from(providedHex.trim(), "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
 
 function luhnValid(digits) {
   let sum = 0;
@@ -166,7 +162,7 @@ const createPaymentIntent = async (req, res, next) => {
     let mode = "cart";
     let snapshot = null;
     let intentItems = [];
-    let totalAmount = 0;
+    let totalAmountPaise = 0;
 
     if (rawItems.length > 0) {
       if (rawItems.length > 50) {
@@ -196,9 +192,9 @@ const createPaymentIntent = async (req, res, next) => {
 
       const lineItems = normalized.map(({ productId, qty }, idx) => {
         const p = productMap.get(productId);
-        const unitPrice = typeof p.price === "number" ? p.price : 0;
-        const lineAmount = Number((unitPrice * qty).toFixed(2));
-        totalAmount += lineAmount;
+        const unitPricePaise = rupeesToPaise(typeof p.price === "number" ? p.price : 0);
+        const lineAmountPaise = multiplyPaise(unitPricePaise, qty);
+        totalAmountPaise += lineAmountPaise;
         intentItems.push({
           lineNo: idx + 1,
           itemType: "product",
@@ -207,8 +203,10 @@ const createPaymentIntent = async (req, res, next) => {
           title: String(p.title || "3D Model").slice(0, 200),
           category: String(p.category || "3D Model").slice(0, 80),
           quantity: qty,
-          unitPrice,
-          lineAmount,
+          unitPricePaise,
+          unitPrice: paiseToRupees(unitPricePaise),
+          lineAmountPaise,
+          lineAmount: paiseToRupees(lineAmountPaise),
         });
         return {
           lineNo: idx + 1,
@@ -218,8 +216,10 @@ const createPaymentIntent = async (req, res, next) => {
           previewUrl: p.previewUrl || p.thumbnailUrl || "",
           mediaType: p.mediaType || "image",
           qty,
-          unitPrice,
-          amount: lineAmount,
+          unitPricePaise,
+          unitPrice: paiseToRupees(unitPricePaise),
+          amountPaise: lineAmountPaise,
+          amount: paiseToRupees(lineAmountPaise),
         };
       });
       mode = "cart";
@@ -251,9 +251,9 @@ const createPaymentIntent = async (req, res, next) => {
 
       const existingOrders = unpaid.map((o, idx) => {
         const qty = Math.max(1, parseInt(o.quantity, 10) || 1);
-        const amt = Number((typeof o.amount === "number" ? o.amount : 0).toFixed(2));
-        const unitPrice = Number((amt / qty).toFixed(2));
-        totalAmount += amt;
+        const amtPaise = rowPaise(o.amountPaise, o.amount);
+        const unitPricePaise = Math.round(amtPaise / qty);
+        totalAmountPaise += amtPaise;
         intentItems.push({
           lineNo: idx + 1,
           itemType: "order",
@@ -262,15 +262,18 @@ const createPaymentIntent = async (req, res, next) => {
           title: String(o.title || o.orderId).slice(0, 200),
           category: String(o.category || "3D Model").slice(0, 80),
           quantity: qty,
-          unitPrice,
-          lineAmount: amt,
+          unitPricePaise,
+          unitPrice: paiseToRupees(unitPricePaise),
+          lineAmountPaise: amtPaise,
+          lineAmount: paiseToRupees(amtPaise),
         });
         return {
           lineNo: idx + 1,
           mongoOrderId: String(o._id),
           orderId: o.orderId,
           title: o.title,
-          amount: amt,
+          amountPaise: amtPaise,
+          amount: paiseToRupees(amtPaise),
           quantity: qty,
         };
       });
@@ -284,7 +287,7 @@ const createPaymentIntent = async (req, res, next) => {
       });
     }
 
-    totalAmount = Number(totalAmount.toFixed(2));
+    const totalAmount = paiseToRupees(totalAmountPaise);
     const paymentId = generateCode("PAY");
     const userId = String(req.user._id);
     const actorRole = req.user.role === "admin" ? "admin" : "customer";
@@ -297,14 +300,15 @@ const createPaymentIntent = async (req, res, next) => {
 
     await conn.query(
       `INSERT INTO payment_intents
-       (payment_id, user_id, user_email, mode, amount, amount_captured, amount_refunded, currency, item_count, order_refs_json, signature_token, status, attempt_count, max_attempts, client_ip, expires_at)
-       VALUES (?, ?, ?, ?, ?, 0.00, 0.00, ?, ?, ?, ?, 'PENDING', 0, 3, ?, ?)`,
+       (payment_id, user_id, user_email, mode, amount, amount_paise, amount_captured, amount_captured_paise, amount_refunded, amount_refunded_paise, currency, item_count, order_refs_json, signature_token, status, attempt_count, max_attempts, client_ip, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0.00, 0, 0.00, 0, ?, ?, ?, ?, 'PENDING', 0, 3, ?, ?)`,
       [
         paymentId,
         userId,
         req.user.email,
         mode,
         totalAmount,
+        totalAmountPaise,
         currency,
         intentItems.length,
         JSON.stringify(snapshot),
@@ -317,8 +321,8 @@ const createPaymentIntent = async (req, res, next) => {
     for (const item of intentItems) {
       await conn.query(
         `INSERT INTO payment_intent_items
-         (payment_id, line_no, item_type, product_id, order_id, title, category, quantity, unit_price, line_amount)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (payment_id, line_no, item_type, product_id, order_id, title, category, quantity, unit_price, unit_price_paise, line_amount, line_amount_paise)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           paymentId,
           item.lineNo,
@@ -329,7 +333,9 @@ const createPaymentIntent = async (req, res, next) => {
           item.category,
           item.quantity,
           item.unitPrice,
+          item.unitPricePaise,
           item.lineAmount,
+          item.lineAmountPaise,
         ]
       );
     }
@@ -342,7 +348,7 @@ const createPaymentIntent = async (req, res, next) => {
         paymentId,
         userId,
         actorRole,
-        `Created ${mode} intent (${intentItems.length} item${intentItems.length === 1 ? "" : "s"}) for ₹${totalAmount}`,
+        `Created ${mode} intent (${intentItems.length} item${intentItems.length === 1 ? "" : "s"}) for ${formatPaiseINR(totalAmountPaise)}`,
         String(req.ip || "").slice(0, 64),
       ]
     );
@@ -355,11 +361,12 @@ const createPaymentIntent = async (req, res, next) => {
         paymentId,
         mode,
         itemCount: intentItems.length,
+        amountPaise: totalAmountPaise,
         amount: totalAmount,
         currency,
         signatureToken,
         expiresAt: expiresAt.toISOString(),
-        isFree: totalAmount === 0,
+        isFree: totalAmountPaise === 0,
       },
     });
   } catch (err) {
@@ -430,7 +437,7 @@ const verifyAndCapturePayment = async (req, res, next) => {
   const signatureToken = String(req.body?.signatureToken || "").trim();
   const methodInput = String(req.body?.method || "").trim().toLowerCase();
   const details = req.body?.details || {};
-  const idempotencyKey = String(req.body?.idempotencyKey || `${paymentId}-${req.user._id}-${Date.now()}`).trim().slice(0, 80);
+  const idempotencyKey = typeof req.body?.idempotencyKey === "string" ? req.body.idempotencyKey.trim() : "";
   const ipAddress = String(req.ip || "").slice(0, 64);
   const userId = String(req.user._id);
   const actorRole = req.user.role === "admin" ? "admin" : "customer";
@@ -440,6 +447,14 @@ const verifyAndCapturePayment = async (req, res, next) => {
       success: false,
       code: "VALIDATION_FAILED",
       message: "paymentId and signatureToken are required.",
+    });
+  }
+
+  if (idempotencyKey.length < 8 || idempotencyKey.length > 80) {
+    return res.status(400).json({
+      success: false,
+      code: "VALIDATION_FAILED",
+      message: "A valid client-supplied idempotencyKey (8-80 characters) is required.",
     });
   }
 
@@ -527,15 +542,16 @@ const verifyAndCapturePayment = async (req, res, next) => {
       });
     }
 
-    const amountNum = Number(intent.amount) || 0;
-    const normalizedMethod = ALLOWED_METHODS.has(methodInput) ? methodInput : (amountNum === 0 ? "free" : "card");
+    const amountPaise = rowPaise(intent.amount_paise, intent.amount);
+    const amountNum = paiseToRupees(amountPaise);
+    const normalizedMethod = ALLOWED_METHODS.has(methodInput) ? methodInput : (amountPaise === 0 ? "free" : "card");
     const validation = validateAndMaskDetails(normalizedMethod, details, amountNum);
 
     const attemptId = generateCode("ATT");
     await conn.query(
       `INSERT INTO payment_attempts
-       (attempt_id, payment_id, attempt_no, idempotency_key, method, masked_account, card_brand, bank_code, amount, status, ip_address, user_agent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED', ?, ?)`,
+       (attempt_id, payment_id, attempt_no, idempotency_key, method, masked_account, card_brand, bank_code, amount, amount_paise, status, ip_address, user_agent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INITIATED', ?, ?)`,
       [
         attemptId,
         paymentId,
@@ -546,6 +562,7 @@ const verifyAndCapturePayment = async (req, res, next) => {
         validation.ok ? validation.cardBrand : null,
         validation.ok ? validation.bankCode : null,
         amountNum,
+        amountPaise,
         ipAddress,
         sanitizeUa(req),
       ]
@@ -559,7 +576,7 @@ const verifyAndCapturePayment = async (req, res, next) => {
     );
 
     // Check HMAC signature
-    if (!verifyIntentSignature(intent.signature_token, signatureToken)) {
+    if (!verifySignatureHex(intent.signature_token, signatureToken)) {
       await commitFailedAttempt(conn, {
         attemptId,
         paymentId,
@@ -601,28 +618,33 @@ const verifyAndCapturePayment = async (req, res, next) => {
     if (snapshot.mode === "cart") {
       const lineItems = snapshot.lineItems || [];
       const txnIds = lineItems.map(() => generateCode("TXN"));
-      const docs = lineItems.map((item, idx) => ({
-        orderId: generateCode("ORD"),
-        user: req.user._id,
-        orderType: "catalog",
-        product: item.productId,
-        title: item.title,
-        category: item.category || "3D Model",
-        previewUrl: item.previewUrl || "",
-        mediaType: item.mediaType || "image",
-        quantity: item.qty || 1,
-        amount: item.amount || 0,
-        status: "Placed",
-        paymentStatus: "Paid",
-        paymentId,
-        transactionId: txnIds[idx],
-        notes: `${validation.maskedAccount} · ${paymentId}`,
-      }));
+      const docs = lineItems.map((item, idx) => {
+        const linePaise = rowPaise(item.amountPaise, item.amount);
+        return {
+          orderId: generateCode("ORD"),
+          user: req.user._id,
+          orderType: "catalog",
+          product: item.productId,
+          title: item.title,
+          category: item.category || "3D Model",
+          previewUrl: item.previewUrl || "",
+          mediaType: item.mediaType || "image",
+          quantity: item.qty || 1,
+          amountPaise: linePaise,
+          amount: paiseToRupees(linePaise),
+          status: "Placed",
+          paymentStatus: "Paid",
+          paymentId,
+          transactionId: txnIds[idx],
+          notes: `${validation.maskedAccount} · ${paymentId}`,
+        };
+      });
 
       confirmedOrders = await Order.insertMany(docs);
 
       for (let i = 0; i < confirmedOrders.length; i++) {
         const ord = confirmedOrders[i];
+        const ordPaise = rowPaise(ord.amountPaise, ord.amount);
         const lineNo = lineItems[i]?.lineNo || (i + 1);
         const rowIdemKey = confirmedOrders.length === 1 ? idempotencyKey : `${idempotencyKey}-${i}`;
 
@@ -633,8 +655,8 @@ const verifyAndCapturePayment = async (req, res, next) => {
 
         await conn.query(
           `INSERT INTO payment_transactions
-           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, refunded_amount, currency, idempotency_key, status, gateway_ref)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, 'CAPTURED', ?)`,
+           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, amount_paise, refunded_amount, refunded_amount_paise, currency, idempotency_key, status, gateway_ref)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 0, ?, ?, 'CAPTURED', ?)`,
           [
             txnIds[i],
             paymentId,
@@ -644,7 +666,8 @@ const verifyAndCapturePayment = async (req, res, next) => {
             req.user.email,
             validation.effectiveMethod,
             validation.maskedAccount,
-            ord.amount || 0,
+            paiseToRupees(ordPaise),
+            ordPaise,
             intent.currency || "INR",
             rowIdemKey,
             gatewayRef,
@@ -656,6 +679,7 @@ const verifyAndCapturePayment = async (req, res, next) => {
       const orders = await Order.find({ user: req.user._id, orderId: { $in: targetOrderIds } });
       for (let i = 0; i < orders.length; i++) {
         const ord = orders[i];
+        const ordPaise = rowPaise(ord.amountPaise, ord.amount);
         const rowTxnId = generateCode("TXN");
         const rowIdemKey = orders.length === 1 ? idempotencyKey : `${idempotencyKey}-${i}`;
         ord.paymentStatus = "Paid";
@@ -665,8 +689,8 @@ const verifyAndCapturePayment = async (req, res, next) => {
 
         await conn.query(
           `INSERT INTO payment_transactions
-           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, refunded_amount, currency, idempotency_key, status, gateway_ref)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, 'CAPTURED', ?)`,
+           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, amount_paise, refunded_amount, refunded_amount_paise, currency, idempotency_key, status, gateway_ref)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 0, ?, ?, 'CAPTURED', ?)`,
           [
             rowTxnId,
             paymentId,
@@ -676,7 +700,8 @@ const verifyAndCapturePayment = async (req, res, next) => {
             req.user.email,
             validation.effectiveMethod,
             validation.maskedAccount,
-            ord.amount || 0,
+            paiseToRupees(ordPaise),
+            ordPaise,
             intent.currency || "INR",
             rowIdemKey,
             gatewayRef,
@@ -695,9 +720,9 @@ const verifyAndCapturePayment = async (req, res, next) => {
 
     await conn.query(
       `UPDATE payment_intents
-       SET status = 'CAPTURED', amount_captured = ?, attempt_count = ?, last_failure_reason = NULL, captured_at = NOW()
+       SET status = 'CAPTURED', amount_captured = ?, amount_captured_paise = ?, attempt_count = ?, last_failure_reason = NULL, captured_at = NOW()
        WHERE payment_id = ?`,
-      [amountNum, attemptNo, paymentId]
+      [amountNum, amountPaise, attemptNo, paymentId]
     );
 
     await conn.query(
@@ -708,7 +733,7 @@ const verifyAndCapturePayment = async (req, res, next) => {
         paymentId,
         userId,
         actorRole,
-        `Captured ₹${amountNum} via ${validation.effectiveMethod} (${validation.maskedAccount}) [${attemptId}]`,
+        `Captured ${formatPaiseINR(amountPaise)} via ${validation.effectiveMethod} (${validation.maskedAccount}) [${attemptId}]`,
         ipAddress,
       ]
     );
@@ -723,6 +748,7 @@ const verifyAndCapturePayment = async (req, res, next) => {
       gatewayRef,
       maskedAccount: validation.maskedAccount,
       method: validation.effectiveMethod,
+      amountPaise,
       amount: amountNum,
       orders: confirmedOrders,
     });
@@ -730,59 +756,183 @@ const verifyAndCapturePayment = async (req, res, next) => {
     if (conn) {
       try { await conn.rollback(); } catch { /* ignore */ }
     }
+    if (err && err.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        success: false,
+        code: "DUPLICATE_KEY",
+        message: "Duplicate payment submission blocked.",
+      });
+    }
     next(err);
   } finally {
     if (conn) conn.release();
   }
 };
 
-// @route  POST /api/payments/webhook   (gateway webhook receiver, deduplicated)
+// @route  POST /api/payments/webhook   (gateway webhook receiver, raw-body HMAC verified & deduplicated)
 const gatewayWebhook = async (req, res, next) => {
   const pool = getPoolOrFail(res);
   if (!pool) return;
 
-  const gateway = String(req.body?.gateway || "mock").trim().toLowerCase().slice(0, 24);
-  const gatewayEventId = String(req.body?.eventId || req.body?.id || generateCode("EVT")).trim().slice(0, 80);
-  const eventType = String(req.body?.eventType || req.body?.event || "payment.event").trim().slice(0, 64);
-  const paymentId = req.body?.paymentId ? String(req.body.paymentId).trim().toUpperCase().slice(0, 36) : null;
-  const gatewayRef = req.body?.gatewayRef ? String(req.body.gatewayRef).trim().slice(0, 64) : null;
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({
+      success: false,
+      code: "VALIDATION_FAILED",
+      message: "Webhook requires a non-empty raw JSON body.",
+    });
+  }
 
-  const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || getHmacSecret();
-  const providedSig = String(req.headers["x-webhook-signature"] || "");
-  const expectedSig = crypto
-    .createHmac("sha256", webhookSecret)
-    .update(JSON.stringify(req.body || {}))
-    .digest("hex");
-  const signatureValid = providedSig ? (verifyIntentSignature(expectedSig, providedSig) ? 1 : 0) : 0;
-
+  let webhookSecret;
   try {
-    const [existing] = await pool.query(
+    webhookSecret = getWebhookSecret();
+  } catch (err) {
+    return next(err);
+  }
+
+  const providedSig = String(req.headers["x-webhook-signature"] || "").trim();
+  const expectedSig = computeHmacHex(req.body, webhookSecret);
+  if (!providedSig || !verifySignatureHex(expectedSig, providedSig)) {
+    return res.status(401).json({
+      success: false,
+      code: "INVALID_WEBHOOK_SIGNATURE",
+      message: "Missing or invalid webhook signature.",
+    });
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(req.body.toString("utf8"));
+  } catch {
+    return res.status(400).json({
+      success: false,
+      code: "VALIDATION_FAILED",
+      message: "Invalid JSON payload.",
+    });
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return res.status(400).json({
+      success: false,
+      code: "VALIDATION_FAILED",
+      message: "Webhook payload must be a JSON object.",
+    });
+  }
+
+  const gateway = String(payload.gateway || "mock").trim().toLowerCase().slice(0, 24);
+  const rawEventId = payload.eventId || payload.id;
+  const gatewayEventId = typeof rawEventId === "string" ? rawEventId.trim().slice(0, 80) : "";
+  if (!gatewayEventId) {
+    return res.status(400).json({
+      success: false,
+      code: "VALIDATION_FAILED",
+      message: "Webhook eventId is required for deduplication.",
+    });
+  }
+
+  const eventType = String(payload.eventType || payload.event || "payment.event").trim().toLowerCase().slice(0, 64);
+  const paymentId = payload.paymentId ? String(payload.paymentId).trim().toUpperCase().slice(0, 36) : null;
+  const gatewayRef = payload.gatewayRef ? String(payload.gatewayRef).trim().slice(0, 64) : null;
+  const ipAddress = String(req.ip || "").slice(0, 64);
+
+  let conn;
+  let capturedOrderPaymentId = null;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    const [existing] = await conn.query(
       `SELECT id FROM payment_gateway_events WHERE gateway = ? AND gateway_event_id = ? LIMIT 1`,
       [gateway, gatewayEventId]
     );
     if (existing.length > 0) {
+      await conn.rollback();
       return res.json({ success: true, deduplicated: true, message: "Webhook event already recorded." });
     }
 
-    await pool.query(
-      `INSERT INTO payment_gateway_events
-       (gateway, gateway_event_id, event_type, payment_id, gateway_ref, payload, signature_valid, processing_status, processed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'PROCESSED', NOW())`,
-      [gateway, gatewayEventId, eventType, paymentId, gatewayRef, JSON.stringify(req.body || {}), signatureValid]
-    );
-
+    let updatedStatus = null;
     if (paymentId) {
-      await pool.query(
+      const [intentRows] = await conn.query(
+        `SELECT payment_id, status, amount FROM payment_intents WHERE payment_id = ? FOR UPDATE`,
+        [paymentId]
+      );
+
+      if (intentRows.length > 0) {
+        const intent = intentRows[0];
+        if ((eventType === "payment.captured" || eventType === "payment.succeeded") &&
+            (intent.status === "PENDING" || intent.status === "PROCESSING")) {
+          await conn.query(
+            `UPDATE payment_intents
+             SET status = 'CAPTURED', amount_captured = amount, amount_captured_paise = amount_paise, last_failure_reason = NULL, captured_at = COALESCE(captured_at, NOW())
+             WHERE payment_id = ?`,
+            [paymentId]
+          );
+          await conn.query(
+            `INSERT INTO payment_audit_logs
+             (payment_id, actor_user_id, actor_role, event_type, from_status, to_status, detail, ip_address)
+             VALUES (?, 'system', 'gateway', 'PAYMENT_VERIFIED', ?, 'CAPTURED', ?, ?)`,
+            [paymentId, intent.status, `Verified webhook ${gateway}:${eventType} (${gatewayEventId})`, ipAddress]
+          );
+          updatedStatus = "CAPTURED";
+          capturedOrderPaymentId = paymentId;
+        } else if (eventType === "payment.failed" &&
+            (intent.status === "PENDING" || intent.status === "PROCESSING")) {
+          const reason = String(payload.reason || payload.failureMessage || "Reported failed by gateway").slice(0, 255);
+          await conn.query(
+            `UPDATE payment_intents
+             SET status = 'FAILED', last_failure_reason = ?
+             WHERE payment_id = ?`,
+            [reason, paymentId]
+          );
+          await conn.query(
+            `INSERT INTO payment_audit_logs
+             (payment_id, actor_user_id, actor_role, event_type, from_status, to_status, detail, ip_address)
+             VALUES (?, 'system', 'gateway', 'PAYMENT_FAILED', ?, 'FAILED', ?, ?)`,
+            [paymentId, intent.status, `Verified webhook ${gateway}:${eventType} (${gatewayEventId}): ${reason}`, ipAddress]
+          );
+          updatedStatus = "FAILED";
+        }
+      }
+
+      await conn.query(
         `INSERT INTO payment_audit_logs
          (payment_id, actor_user_id, actor_role, event_type, detail, ip_address)
          VALUES (?, 'system', 'gateway', 'WEBHOOK_RECEIVED', ?, ?)`,
-        [paymentId, `${gateway}:${eventType} (${gatewayEventId})`, String(req.ip || "").slice(0, 64)]
+        [paymentId, `${gateway}:${eventType} (${gatewayEventId})`, ipAddress]
       );
     }
 
-    res.status(200).json({ success: true, eventId: gatewayEventId, signatureValid: Boolean(signatureValid) });
+    await conn.query(
+      `INSERT INTO payment_gateway_events
+       (gateway, gateway_event_id, event_type, payment_id, gateway_ref, payload, signature_valid, processing_status, processed_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'PROCESSED', NOW())`,
+      [gateway, gatewayEventId, eventType, paymentId, gatewayRef, req.body.toString("utf8")]
+    );
+
+    await conn.commit();
+
+    if (capturedOrderPaymentId) {
+      await Order.updateMany(
+        { paymentId: capturedOrderPaymentId, paymentStatus: "Unpaid" },
+        { $set: { paymentStatus: "Paid" } }
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      eventId: gatewayEventId,
+      signatureValid: true,
+      updatedStatus,
+    });
   } catch (err) {
+    if (conn) {
+      try { await conn.rollback(); } catch { /* ignore */ }
+    }
+    if (err && err.code === "ER_DUP_ENTRY") {
+      return res.json({ success: true, deduplicated: true, message: "Webhook event already recorded." });
+    }
     next(err);
+  } finally {
+    if (conn) conn.release();
   }
 };
 
@@ -923,21 +1073,38 @@ const refundPayment = async (req, res, next) => {
       });
     }
 
-    const remainingIntent = Number((Number(intent.amount_captured) - Number(intent.amount_refunded)).toFixed(2));
-    if (remainingIntent <= 0) {
+    const intentCapturedPaise = rowPaise(intent.amount_captured_paise, intent.amount_captured);
+    const intentRefundedPaise = rowPaise(intent.amount_refunded_paise, intent.amount_refunded);
+    const remainingIntentPaise = intentCapturedPaise - intentRefundedPaise;
+    if (remainingIntentPaise <= 0) {
       await conn.rollback();
       return res.status(400).json({ success: false, code: "VALIDATION_FAILED", message: "Payment is already fully refunded." });
     }
 
-    let refundAmount = requestedAmount !== null ? Number(requestedAmount.toFixed(2)) : remainingIntent;
-    if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > remainingIntent) {
+    let refundAmountPaise;
+    if (requestedAmount !== null) {
+      if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
+        await conn.rollback();
+        return res.status(400).json({
+          success: false,
+          code: "VALIDATION_FAILED",
+          message: `Refund amount must be between ₹0.01 and ${formatPaiseINR(remainingIntentPaise)}.`,
+        });
+      }
+      refundAmountPaise = rupeesToPaise(requestedAmount);
+    } else {
+      refundAmountPaise = remainingIntentPaise;
+    }
+
+    if (!Number.isSafeInteger(refundAmountPaise) || refundAmountPaise <= 0 || refundAmountPaise > remainingIntentPaise) {
       await conn.rollback();
       return res.status(400).json({
         success: false,
         code: "VALIDATION_FAILED",
-        message: `Refund amount must be between ₹0.01 and ₹${remainingIntent}.`,
+        message: `Refund amount must be between ₹0.01 and ${formatPaiseINR(remainingIntentPaise)}.`,
       });
     }
+    const refundAmount = paiseToRupees(refundAmountPaise);
 
     const refundId = generateCode("RFD");
     const gatewayRef = `RFDGW-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -952,69 +1119,73 @@ const refundPayment = async (req, res, next) => {
         return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Transaction not found for this payment." });
       }
       const txn = txnRows[0];
-      const txnRemaining = Number((Number(txn.amount) - Number(txn.refunded_amount)).toFixed(2));
-      if (refundAmount > txnRemaining) {
+      const txnAmountPaise = rowPaise(txn.amount_paise, txn.amount);
+      const txnRefundedPaise = rowPaise(txn.refunded_amount_paise, txn.refunded_amount);
+      const txnRemainingPaise = txnAmountPaise - txnRefundedPaise;
+      if (refundAmountPaise > txnRemainingPaise) {
         await conn.rollback();
         return res.status(400).json({
           success: false,
           code: "VALIDATION_FAILED",
-          message: `Transaction ${targetTxnId} only has ₹${txnRemaining} refundable.`,
+          message: `Transaction ${targetTxnId} only has ${formatPaiseINR(txnRemainingPaise)} refundable.`,
         });
       }
-      const nextTxnRefunded = Number((Number(txn.refunded_amount) + refundAmount).toFixed(2));
-      const nextTxnStatus = nextTxnRefunded >= Number(txn.amount) ? "REFUNDED" : "PARTIALLY_REFUNDED";
+      const nextTxnRefundedPaise = txnRefundedPaise + refundAmountPaise;
+      const nextTxnStatus = nextTxnRefundedPaise >= txnAmountPaise ? "REFUNDED" : "PARTIALLY_REFUNDED";
       await conn.query(
-        `UPDATE payment_transactions SET refunded_amount = ?, status = ? WHERE transaction_id = ?`,
-        [nextTxnRefunded, nextTxnStatus, targetTxnId]
+        `UPDATE payment_transactions SET refunded_amount = ?, refunded_amount_paise = ?, status = ? WHERE transaction_id = ?`,
+        [paiseToRupees(nextTxnRefundedPaise), nextTxnRefundedPaise, nextTxnStatus, targetTxnId]
       );
       if (nextTxnStatus === "REFUNDED") {
         await Order.updateOne({ orderId: txn.order_id }, { $set: { paymentStatus: "Refunded" } });
       }
-    } else if (refundAmount >= remainingIntent) {
+    } else if (refundAmountPaise >= remainingIntentPaise) {
       // Full payment refund across all transactions of this intent
       await conn.query(
-        `UPDATE payment_transactions SET refunded_amount = amount, status = 'REFUNDED' WHERE payment_id = ?`,
+        `UPDATE payment_transactions SET refunded_amount = amount, refunded_amount_paise = amount_paise, status = 'REFUNDED' WHERE payment_id = ?`,
         [paymentId]
       );
       await Order.updateMany({ paymentId }, { $set: { paymentStatus: "Refunded" } });
     } else {
-      // Partial whole-payment refund: distribute across transactions sequentially
+      // Partial whole-payment refund: distribute across transactions strictly in integer paise
       const [txnRows] = await conn.query(
         `SELECT * FROM payment_transactions WHERE payment_id = ? ORDER BY id ASC FOR UPDATE`,
         [paymentId]
       );
-      let left = refundAmount;
+      let leftPaise = refundAmountPaise;
       for (const txn of txnRows) {
-        if (left <= 0) break;
-        const avail = Number((Number(txn.amount) - Number(txn.refunded_amount)).toFixed(2));
-        if (avail <= 0) continue;
-        const take = Math.min(avail, left);
-        const nextTxnRefunded = Number((Number(txn.refunded_amount) + take).toFixed(2));
-        const nextTxnStatus = nextTxnRefunded >= Number(txn.amount) ? "REFUNDED" : "PARTIALLY_REFUNDED";
+        if (leftPaise <= 0) break;
+        const txnAmountPaise = rowPaise(txn.amount_paise, txn.amount);
+        const txnRefundedPaise = rowPaise(txn.refunded_amount_paise, txn.refunded_amount);
+        const availPaise = txnAmountPaise - txnRefundedPaise;
+        if (availPaise <= 0) continue;
+        const takePaise = Math.min(availPaise, leftPaise);
+        const nextTxnRefundedPaise = txnRefundedPaise + takePaise;
+        const nextTxnStatus = nextTxnRefundedPaise >= txnAmountPaise ? "REFUNDED" : "PARTIALLY_REFUNDED";
         await conn.query(
-          `UPDATE payment_transactions SET refunded_amount = ?, status = ? WHERE transaction_id = ?`,
-          [nextTxnRefunded, nextTxnStatus, txn.transaction_id]
+          `UPDATE payment_transactions SET refunded_amount = ?, refunded_amount_paise = ?, status = ? WHERE transaction_id = ?`,
+          [paiseToRupees(nextTxnRefundedPaise), nextTxnRefundedPaise, nextTxnStatus, txn.transaction_id]
         );
         if (nextTxnStatus === "REFUNDED") {
           await Order.updateOne({ orderId: txn.order_id }, { $set: { paymentStatus: "Refunded" } });
         }
-        left = Number((left - take).toFixed(2));
+        leftPaise -= takePaise;
       }
     }
 
-    const nextIntentRefunded = Number((Number(intent.amount_refunded) + refundAmount).toFixed(2));
-    const nextIntentStatus = nextIntentRefunded >= Number(intent.amount_captured) ? "REFUNDED" : "PARTIALLY_REFUNDED";
+    const nextIntentRefundedPaise = intentRefundedPaise + refundAmountPaise;
+    const nextIntentStatus = nextIntentRefundedPaise >= intentCapturedPaise ? "REFUNDED" : "PARTIALLY_REFUNDED";
 
     await conn.query(
       `INSERT INTO payment_refunds
-       (refund_id, payment_id, transaction_id, amount, currency, reason, status, initiated_by, gateway_ref, processed_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'PROCESSED', ?, ?, NOW())`,
-      [refundId, paymentId, targetTxnId, refundAmount, intent.currency || "INR", reason, adminId, gatewayRef]
+       (refund_id, payment_id, transaction_id, amount, amount_paise, currency, reason, status, initiated_by, gateway_ref, processed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'PROCESSED', ?, ?, NOW())`,
+      [refundId, paymentId, targetTxnId, refundAmount, refundAmountPaise, intent.currency || "INR", reason, adminId, gatewayRef]
     );
 
     await conn.query(
-      `UPDATE payment_intents SET amount_refunded = ?, status = ? WHERE payment_id = ?`,
-      [nextIntentRefunded, nextIntentStatus, paymentId]
+      `UPDATE payment_intents SET amount_refunded = ?, amount_refunded_paise = ?, status = ? WHERE payment_id = ?`,
+      [paiseToRupees(nextIntentRefundedPaise), nextIntentRefundedPaise, nextIntentStatus, paymentId]
     );
 
     await conn.query(
@@ -1026,7 +1197,7 @@ const refundPayment = async (req, res, next) => {
         adminId,
         intent.status,
         nextIntentStatus,
-        `Refunded ₹${refundAmount} (${refundId}): ${reason}`,
+        `Refunded ${formatPaiseINR(refundAmountPaise)} (${refundId}): ${reason}`,
         ipAddress,
       ]
     );
@@ -1035,10 +1206,11 @@ const refundPayment = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: `Refund ${refundId} (₹${refundAmount}) processed for ${paymentId}.`,
+      message: `Refund ${refundId} (${formatPaiseINR(refundAmountPaise)}) processed for ${paymentId}.`,
       refundId,
       paymentId,
       status: nextIntentStatus,
+      refundedAmountPaise: refundAmountPaise,
       refundedAmount: refundAmount,
     });
   } catch (err) {

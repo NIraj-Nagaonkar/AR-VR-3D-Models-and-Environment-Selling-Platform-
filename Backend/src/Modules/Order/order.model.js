@@ -55,6 +55,15 @@ const orderSchema = new mongoose.Schema(
       min: 0,
       default: 0,
     },
+    amountPaise: {
+      type: Number,
+      min: 0,
+      default: 0,
+      validate: {
+        validator: (v) => Number.isSafeInteger(v) && v >= 0,
+        message: "amountPaise must be a non-negative integer",
+      },
+    },
     quantity: {
       type: Number,
       min: 1,

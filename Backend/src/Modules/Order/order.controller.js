@@ -6,58 +6,96 @@ const Order = require("./order.model");
 const Product = require("../Product/product.model");
 const Request = require("../Request/request.model");
 const { getMySQLPool } = require("../../config/mysql");
+const { signIntent } = require("../Payment/payment.secret");
+const { rupeesToPaise, paiseToRupees, multiplyPaise, sumPaise, formatPaiseINR } = require("../Payment/money");
 
 const VALID_ORDER_STATUSES = ["Placed", "Processing", "Completed", "Delivered", "Cancelled"];
 const DELIVERABLES_BUCKET = "deliverables";
 
-async function syncDirectOrdersToMySQL(orders, user, req) {
+/**
+ * Persist direct orders and their MySQL ledger entries as one logical unit:
+ *   1. Write MySQL intent, items, audit log (and attempt/txns if free) uncommitted.
+ *   2. Insert MongoDB Order documents with the pre-assigned _id / paymentId / transactionId.
+ *   3. Commit MySQL (rolling back MySQL if MongoDB fails, or deleting inserted Mongo docs if commit fails).
+ * Always fails loudly if MySQL is unavailable or any step fails.
+ */
+async function createOrdersWithLedger(orderDrafts, user, req) {
   const pool = getMySQLPool();
-  if (!pool || !Array.isArray(orders) || orders.length === 0 || !user?._id) return;
+  if (!pool) {
+    const err = new Error("MySQL payment database (ar_vr_payment) is not connected. Refusing to place order without ledger entry.");
+    err.status = 503;
+    err.code = "PAYMENT_DB_UNAVAILABLE";
+    throw err;
+  }
+  if (!Array.isArray(orderDrafts) || orderDrafts.length === 0 || !user?._id) {
+    const err = new Error("Invalid order payload.");
+    err.status = 400;
+    err.code = "VALIDATION_FAILED";
+    throw err;
+  }
+
+  const paymentId = generateCode("PAY");
+  const userId = String(user._id);
+  const userEmail = user.email || "customer@ather3d.com";
+  const actorRole = user.role === "admin" ? "admin" : "customer";
+  const preparedDocs = orderDrafts.map((draft) => {
+    const amountPaise = Number.isSafeInteger(draft.amountPaise)
+      ? draft.amountPaise
+      : rupeesToPaise(draft.amount || 0);
+    return {
+      ...draft,
+      _id: new mongoose.Types.ObjectId(),
+      amountPaise,
+      amount: paiseToRupees(amountPaise),
+      paymentId,
+      paymentStatus: "Unpaid",
+      transactionId: "",
+    };
+  });
+  const totalAmountPaise = sumPaise(preparedDocs.map((o) => o.amountPaise));
+  const totalAmount = paiseToRupees(totalAmountPaise);
+  const isFree = totalAmountPaise === 0;
+  for (const ord of preparedDocs) {
+    if (isFree) {
+      ord.paymentStatus = "Paid";
+      ord.transactionId = generateCode("TXN");
+    }
+  }
+  const sigToken = signIntent({ paymentId, userId, amount: totalAmount, currency: "INR" });
+  const ipAddress = String(req?.ip || "").slice(0, 64);
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+  const snapshot = {
+    mode: "orders",
+    existingOrders: preparedDocs.map((o, idx) => ({
+      lineNo: idx + 1,
+      mongoOrderId: String(o._id),
+      orderId: o.orderId,
+      title: o.title,
+      amountPaise: o.amountPaise,
+      amount: o.amount,
+      quantity: o.quantity || 1,
+    })),
+  };
 
   let conn;
+  let insertedMongoIds = [];
+  let mysqlCommitted = false;
   try {
-    const paymentId = generateCode("PAY");
-    const userId = String(user._id);
-    const userEmail = user.email || "customer@ather3d.com";
-    const totalAmount = Number(
-      orders.reduce((sum, o) => sum + (typeof o.amount === "number" ? o.amount : 0), 0).toFixed(2)
-    );
-    const isFree = totalAmount === 0;
-    const secret = process.env.PAYMENT_HMAC_SECRET || process.env.JWT_SECRET || "ather3d";
-    const sigToken = crypto
-      .createHmac("sha256", secret)
-      .update(`${paymentId}|${userId}|${totalAmount.toFixed(2)}|INR`)
-      .digest("hex");
-
-    const snapshot = {
-      mode: "orders",
-      existingOrders: orders.map((o, idx) => ({
-        lineNo: idx + 1,
-        mongoOrderId: String(o._id),
-        orderId: o.orderId,
-        title: o.title,
-        amount: Number((o.amount || 0).toFixed(2)),
-        quantity: o.quantity || 1,
-      })),
-    };
-
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    const ipAddress = String(req?.ip || "").slice(0, 64);
-
     conn = await pool.getConnection();
     await conn.beginTransaction();
 
     await conn.query(
       `INSERT INTO payment_intents
-       (payment_id, user_id, user_email, mode, amount, amount_captured, amount_refunded, currency, item_count, order_refs_json, signature_token, status, attempt_count, max_attempts, client_ip, expires_at, captured_at)
-       VALUES (?, ?, ?, 'orders', ?, ?, 0.00, 'INR', ?, ?, ?, ?, ?, 3, ?, ?, ?)`,
+       (payment_id, user_id, user_email, mode, amount, amount_paise, amount_captured, amount_captured_paise, amount_refunded, amount_refunded_paise, currency, item_count, order_refs_json, signature_token, status, attempt_count, max_attempts, client_ip, expires_at, captured_at)
+       VALUES (?, ?, ?, 'orders', ?, ?, 0.00, 0, 0.00, 0, 'INR', ?, ?, ?, ?, ?, 3, ?, ?, ?)`,
       [
         paymentId,
         userId,
         userEmail,
         totalAmount,
-        isFree ? 0.0 : 0.0,
-        orders.length,
+        totalAmountPaise,
+        preparedDocs.length,
         JSON.stringify(snapshot),
         sigToken,
         isFree ? "CAPTURED" : "PENDING",
@@ -68,15 +106,15 @@ async function syncDirectOrdersToMySQL(orders, user, req) {
       ]
     );
 
-    for (let i = 0; i < orders.length; i++) {
-      const ord = orders[i];
+    for (let i = 0; i < preparedDocs.length; i++) {
+      const ord = preparedDocs[i];
       const qty = Math.max(1, parseInt(ord.quantity, 10) || 1);
-      const amt = Number((ord.amount || 0).toFixed(2));
-      const unitPrice = Number((amt / qty).toFixed(2));
+      const amtPaise = ord.amountPaise;
+      const unitPricePaise = Math.round(amtPaise / qty);
       await conn.query(
         `INSERT INTO payment_intent_items
-         (payment_id, line_no, item_type, product_id, order_id, title, category, quantity, unit_price, line_amount)
-         VALUES (?, ?, 'order', ?, ?, ?, ?, ?, ?, ?)`,
+         (payment_id, line_no, item_type, product_id, order_id, title, category, quantity, unit_price, unit_price_paise, line_amount, line_amount_paise)
+         VALUES (?, ?, 'order', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           paymentId,
           i + 1,
@@ -85,8 +123,10 @@ async function syncDirectOrdersToMySQL(orders, user, req) {
           String(ord.title || ord.orderId).slice(0, 200),
           String(ord.category || "3D Model").slice(0, 80),
           qty,
-          unitPrice,
-          amt,
+          paiseToRupees(unitPricePaise),
+          unitPricePaise,
+          paiseToRupees(amtPaise),
+          amtPaise,
         ]
       );
     }
@@ -95,7 +135,7 @@ async function syncDirectOrdersToMySQL(orders, user, req) {
       `INSERT INTO payment_audit_logs
        (payment_id, actor_user_id, actor_role, event_type, from_status, to_status, detail, ip_address)
        VALUES (?, ?, ?, 'INTENT_CREATED', NULL, 'PENDING', ?, ?)`,
-      [paymentId, userId, user.role === "admin" ? "admin" : "customer", `Direct order intent (${orders.length} item) for ₹${totalAmount}`, ipAddress]
+      [paymentId, userId, actorRole, `Direct order intent (${preparedDocs.length} item) for ${formatPaiseINR(totalAmountPaise)}`, ipAddress]
     );
 
     if (isFree) {
@@ -103,45 +143,43 @@ async function syncDirectOrdersToMySQL(orders, user, req) {
       const gwRef = `GW-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
       await conn.query(
         `INSERT INTO payment_attempts
-         (attempt_id, payment_id, attempt_no, idempotency_key, method, masked_account, amount, status, gateway_ref, ip_address, completed_at)
-         VALUES (?, ?, 1, ?, 'free', 'Free Showcase Order', 0.00, 'SUCCEEDED', ?, ?, NOW())`,
+         (attempt_id, payment_id, attempt_no, idempotency_key, method, masked_account, amount, amount_paise, status, gateway_ref, ip_address, completed_at)
+         VALUES (?, ?, 1, ?, 'free', 'Free Showcase Order', 0.00, 0, 'SUCCEEDED', ?, ?, NOW())`,
         [attemptId, paymentId, `${paymentId}-free`, gwRef, ipAddress]
       );
 
-      for (let i = 0; i < orders.length; i++) {
-        const ord = orders[i];
-        const txnId = generateCode("TXN");
+      for (let i = 0; i < preparedDocs.length; i++) {
+        const ord = preparedDocs[i];
         await conn.query(
           `INSERT INTO payment_transactions
-           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, refunded_amount, currency, idempotency_key, status, gateway_ref)
-           VALUES (?, ?, ?, ?, ?, ?, 'free', 'Free Showcase Order', 0.00, 0.00, 'INR', ?, 'CAPTURED', ?)`,
-          [txnId, paymentId, attemptId, ord.orderId, userId, userEmail, `${paymentId}-txn-${i}`, gwRef]
+           (transaction_id, payment_id, attempt_id, order_id, user_id, user_email, method, masked_account, amount, amount_paise, refunded_amount, refunded_amount_paise, currency, idempotency_key, status, gateway_ref)
+           VALUES (?, ?, ?, ?, ?, ?, 'free', 'Free Showcase Order', 0.00, 0, 0.00, 0, 'INR', ?, 'CAPTURED', ?)`,
+          [ord.transactionId, paymentId, attemptId, ord.orderId, userId, userEmail, `${paymentId}-txn-${i}`, gwRef]
         );
-        ord.paymentStatus = "Paid";
-        ord.paymentId = paymentId;
-        ord.transactionId = txnId;
-        await ord.save();
       }
 
       await conn.query(
         `INSERT INTO payment_audit_logs
          (payment_id, actor_user_id, actor_role, event_type, from_status, to_status, detail, ip_address)
          VALUES (?, ?, ?, 'PAYMENT_VERIFIED', 'PENDING', 'CAPTURED', 'Free direct order captured in MySQL', ?)`,
-        [paymentId, userId, user.role === "admin" ? "admin" : "customer", ipAddress]
+        [paymentId, userId, actorRole, ipAddress]
       );
-    } else {
-      for (const ord of orders) {
-        ord.paymentId = paymentId;
-        await ord.save();
-      }
     }
 
+    const insertedOrders = await Order.insertMany(preparedDocs);
+    insertedMongoIds = insertedOrders.map((o) => o._id);
+
     await conn.commit();
+    mysqlCommitted = true;
+    return insertedOrders;
   } catch (err) {
-    if (conn) {
+    if (conn && !mysqlCommitted) {
       try { await conn.rollback(); } catch { /* ignore */ }
     }
-    console.warn("MySQL direct order sync failed:", err.message);
+    if (insertedMongoIds.length > 0 && !mysqlCommitted) {
+      try { await Order.deleteMany({ _id: { $in: insertedMongoIds } }); } catch { /* ignore */ }
+    }
+    throw err;
   } finally {
     if (conn) conn.release();
   }
@@ -282,23 +320,27 @@ const createOrder = async (req, res, next) => {
       });
     }
 
-    const order = await Order.create({
-      orderId: generateCode("ORD"),
-      user: req.user._id,
-      orderType: "catalog",
-      product: product._id,
-      title: product.title,
-      category: product.category || "3D Model",
-      previewUrl: product.mediaType === "model"
-        ? (product.thumbnailUrl || "")
-        : (product.previewUrl || product.thumbnailUrl || ""),
-      mediaType: product.mediaType || "image",
-      amount: typeof product.price === "number" ? product.price : 0,
-      status: "Placed",
-      notes: typeof notes === "string" ? notes.trim().slice(0, 500) : "",
-    });
-
-    await syncDirectOrdersToMySQL([order], req.user, req);
+    const [order] = await createOrdersWithLedger(
+      [
+        {
+          orderId: generateCode("ORD"),
+          user: req.user._id,
+          orderType: "catalog",
+          product: product._id,
+          title: product.title,
+          category: product.category || "3D Model",
+          previewUrl: product.mediaType === "model"
+            ? (product.thumbnailUrl || "")
+            : (product.previewUrl || product.thumbnailUrl || ""),
+          mediaType: product.mediaType || "image",
+          amount: typeof product.price === "number" ? product.price : 0,
+          status: "Placed",
+          notes: typeof notes === "string" ? notes.trim().slice(0, 500) : "",
+        },
+      ],
+      req.user,
+      req
+    );
 
     res.status(201).json({
       success: true,
@@ -351,7 +393,8 @@ const checkoutCart = async (req, res, next) => {
     const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 500) : "";
     const docs = normalized.map(({ productId, qty }) => {
       const product = productMap.get(productId);
-      const unitPrice = typeof product.price === "number" ? product.price : 0;
+      const unitPricePaise = rupeesToPaise(typeof product.price === "number" ? product.price : 0);
+      const amountPaise = multiplyPaise(unitPricePaise, qty);
       return {
         orderId: generateCode("ORD"),
         user: req.user._id,
@@ -364,14 +407,14 @@ const checkoutCart = async (req, res, next) => {
           : (product.previewUrl || product.thumbnailUrl || ""),
         mediaType: product.mediaType || "image",
         quantity: qty,
-        amount: unitPrice * qty,
+        amountPaise,
+        amount: paiseToRupees(amountPaise),
         status: "Placed",
         notes: notes || (qty > 1 ? `Cart checkout (Qty: ${qty})` : "Cart checkout"),
       };
     });
 
-    const orders = await Order.insertMany(docs);
-    await syncDirectOrdersToMySQL(orders, req.user, req);
+    const orders = await createOrdersWithLedger(docs, req.user, req);
     res.status(201).json({
       success: true,
       message: `${orders.length} order${orders.length === 1 ? "" : "s"} placed successfully!`,

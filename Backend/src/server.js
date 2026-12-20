@@ -1,11 +1,16 @@
 const path    = require("path");
+const fs      = require("fs");
+const crypto  = require("crypto");
 const express = require("express");
 const dotenv  = require("dotenv");
 const cors    = require("cors");
 const helmet  = require("helmet");
+const cookieParser = require("cookie-parser");
 const rateLimit = require("express-rate-limit");
+const { logger, requestIdMiddleware } = require("./config/logger");
 const connectDB    = require("./config/db");
 const { initMySQL, isMySQLConnected } = require("./config/mysql");
+const { csrfProtect } = require("./middleware/csrf");
 const errorHandler = require("./middleware/errorHandler");
 
 // ── Environment ───────────────────────────────────────────────────────────────
@@ -18,19 +23,45 @@ dotenv.config({ path: path.join(__dirname, "..", "..", ".env") });
 
 // Fail fast if secrets are missing — never fall back to insecure defaults
 if (!process.env.JWT_SECRET) {
-  console.error("FATAL: JWT_SECRET is not set in .env. Refusing to start.");
+  logger.fatal("JWT_SECRET is not set in .env. Refusing to start.");
   process.exit(1);
 }
 if (!process.env.MONGO_URI) {
-  console.error("FATAL: MONGO_URI is not set in .env. Refusing to start.");
+  logger.fatal("MONGO_URI is not set in .env. Refusing to start.");
   process.exit(1);
 }
+if (!process.env.PAYMENT_HMAC_SECRET || process.env.PAYMENT_HMAC_SECRET.trim().length < 16) {
+  logger.fatal("PAYMENT_HMAC_SECRET must be set and at least 16 characters long. Refusing to start.");
+  process.exit(1);
+}
+if (!process.env.PAYMENT_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET.trim().length < 16) {
+  logger.fatal("PAYMENT_WEBHOOK_SECRET must be set and at least 16 characters long. Refusing to start.");
+  process.exit(1);
+}
+if (process.env.NODE_ENV === "production" && process.env.AGENT_AUTO_APPROVE === "true") {
+  logger.fatal("AGENT_AUTO_APPROVE=true is forbidden in production. Refusing to start.");
+  process.exit(1);
+}
+if (process.env.AGENT_AUTO_APPROVE === "true") {
+  logger.warn("AGENT_AUTO_APPROVE=true is enabled outside production. All agent tool approvals are bypassed.");
+}
 
-// ── Database ──────────────────────────────────────────────────────────────────
-connectDB();
-initMySQL();
+// ── Database (skip auto-connect when imported by unit/integration tests) ──────
+if (require.main === module) {
+  connectDB();
+  initMySQL();
+}
 
 const app = express();
+
+// ── Correlation ID & structured request logging ───────────────────────────────
+app.use(requestIdMiddleware);
+
+// ── Per-request CSP nonce (used for Workspace.html inline importmap) ──────────
+app.use((req, res, next) => {
+  res.locals.cspNonce = crypto.randomBytes(16).toString("base64");
+  next();
+});
 
 // ── Security headers ──────────────────────────────────────────────────────────
 app.use(helmet({
@@ -40,7 +71,7 @@ app.use(helmet({
       defaultSrc:  ["'self'"],
       scriptSrc:   [
         "'self'",
-        "'unsafe-inline'",                // allow inline onclick handlers in HTML pages
+        (req, res) => `'nonce-${res.locals.cspNonce}'`,
         "https://cdnjs.cloudflare.com",   // Three.js CDN
         "https://cdn.jsdelivr.net",       // OrbitControls & Three.js addons
         "https://fonts.googleapis.com",
@@ -71,7 +102,8 @@ app.use(helmet({
       objectSrc:   ["'none'"],
       frameSrc:    ["'self'"],   // Workshop shows Needle Engine scenes in a same-site iframe
       workerSrc:   ["'self'", "blob:"],
-      scriptSrcAttr: ["'unsafe-inline'"], // allow onclick="..." event attributes
+      // Inline event attributes remain until Phase 3 item 4.14 splits Admin.js / AiAgent.js
+      scriptSrcAttr: ["'unsafe-inline'"],
     },
   },
 }));
@@ -90,8 +122,18 @@ app.use(cors((req, cb) => {
   cb(new Error("Not allowed by CORS"));
 }));
 
+// ── Cookies & CSRF double-submit protection ───────────────────────────────────
+app.use(cookieParser());
+app.use("/api", csrfProtect);
+
 // ── Body parsing ──────────────────────────────────────────────────────────────
-app.use(express.json({ limit: "1mb" }));
+// Skip JSON parsing for the payment webhook so express.raw() in payment.routes.js
+// can verify the HMAC signature against the exact raw request bytes.
+const jsonParser = express.json({ limit: "1mb" });
+app.use((req, res, next) => {
+  if (req.path.replace(/\/+$/, "").toLowerCase() === "/api/payments/webhook") return next();
+  return jsonParser(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // ── API rate limiter (never block static HTML/CSS/JS/media streams) ───────────
@@ -151,6 +193,21 @@ app.get(["/Customer/workshop/needle.html", "/Front-end/Customer/workshop/needle.
   res.sendFile(path.join(frontendDir, "Customer", "workshop", "needle.html"));
 });
 
+// Workshop HTML: inject per-request CSP nonce into its inline <script type="importmap">
+app.get(["/Customer/Workspace.html", "/Front-end/Customer/Workspace.html"], (req, res, next) => {
+  const filePath = path.join(frontendDir, "Customer", "Workspace.html");
+  fs.readFile(filePath, "utf8", (err, html) => {
+    if (err) return next(err);
+    const patched = html.replace(
+      /<script\s+type="importmap">/i,
+      `<script type="importmap" nonce="${res.locals.cspNonce}">`
+    );
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(patched);
+  });
+});
+
 app.use(express.static(frontendDir));
 app.use("/Front-end", express.static(frontendDir));
 app.use("/Assets",    express.static(assetsDir));
@@ -187,8 +244,12 @@ app.all("/api/*", (req, res) => {
 // ── Global error handler (must be last) ──────────────────────────────────────
 app.use(errorHandler);
 
-// ── Start ─────────────────────────────────────────────────────────────────────
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+// ── Start (only when run directly; tests import app without listening) ────────
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    logger.info({ port: PORT }, `Server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

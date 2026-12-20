@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { logger } = require('../../config/logger');
 const { authenticate, requireRole } = require('../../middleware/authenticate');
 
 // All Luma routes require admin — they use the server's paid AI keys
@@ -52,7 +53,7 @@ router.get('/status', async (req, res) => {
       message: 'Luma AI API connected & ready'
     });
   } catch (error) {
-    console.error('Luma status error:', error);
+    (req.log || logger).error({ err: error }, 'Luma status error');
     res.status(500).json({
       success: false,
       connected: false,
@@ -126,7 +127,7 @@ router.post('/generations', async (req, res) => {
       data
     });
   } catch (error) {
-    console.error('Luma generation error:', error);
+    (req.log || logger).error({ err: error }, 'Luma generation error');
     res.status(500).json({
       success: false,
       message: error.message
@@ -195,7 +196,7 @@ router.get('/generations/:id', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Luma poll error:', error);
+    (req.log || logger).error({ err: error }, 'Luma poll error');
     res.status(500).json({
       success: false,
       message: error.message

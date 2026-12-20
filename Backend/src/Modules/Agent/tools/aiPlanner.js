@@ -18,6 +18,7 @@
  *   - parent links parts into a hierarchy so animations on a parent move its children.
  */
 
+const { logger } = require('../../../config/logger');
 const TIMEOUT_MS = parseInt(process.env.AGENT_AI_TIMEOUT_MS, 10) || 60000;
 
 const SHAPES = ['box', 'sphere', 'cylinder', 'capsule'];
@@ -397,7 +398,7 @@ async function planManifest(prompt, { provider, model } = {}) {
       const manifest = normalizeManifest(extractJson(text), prompt);
       return { manifest, provider: chosen, model: useModel, fallbackReason: null };
     } catch (err) {
-      console.warn(`[Aether3D planner] ${chosen}/${useModel} failed: ${err.message}`);
+      logger.warn({ err, provider: chosen, model: useModel }, 'AI planner failed; falling back to offline manifest');
       return {
         manifest: normalizeManifest(offlineManifest(prompt), prompt),
         provider: 'offline',

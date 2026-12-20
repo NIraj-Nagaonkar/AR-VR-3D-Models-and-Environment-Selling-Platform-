@@ -1,9 +1,12 @@
+const { logger } = require("../config/logger");
+
 /**
  * Global error handler — must be registered last in server.js.
  * Returns { success, code, message } consistently.
  */
 const errorHandler = (err, req, res, next) => {
-  console.error(`[${new Date().toISOString()}] ERROR:`, err.message || err);
+  const log = req?.log || logger;
+  log.error({ err, method: req?.method, path: req?.originalUrl }, err.message || "Unhandled request error");
 
   // Mongoose validation error
   if (err.name === "ValidationError") {

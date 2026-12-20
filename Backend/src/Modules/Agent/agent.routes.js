@@ -1,4 +1,5 @@
 const express = require('express');
+const { logger } = require('../../config/logger');
 const router = express.Router();
 const { authenticate, requireRole } = require('../../middleware/authenticate');
 const {
@@ -17,7 +18,7 @@ const {
 const { recoverInterruptedRuns } = require('./agent.orchestrator');
 
 // Steps that were RUNNING when the server stopped can never finish – mark them failed.
-recoverInterruptedRuns().catch(err => console.warn('[Aether3D agent] recovery skipped:', err.message));
+recoverInterruptedRuns().catch(err => logger.warn({ err }, 'Agent recovery skipped'));
 
 // All agent routes are restricted to authenticated administrators
 router.use(authenticate, requireRole('admin'));

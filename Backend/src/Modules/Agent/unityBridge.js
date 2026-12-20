@@ -15,6 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../../config/logger');
 const { spawn } = require('child_process');
 const { runCommandSafe, registerCancel, unregisterCancel } = require('./agent.runner');
 
@@ -235,7 +236,7 @@ function openEditor({ scenePath }) {
   const args = ['-projectPath', cfg.projectPath];
   if (scenePath) args.push('-aetherOpenScene', scenePath);
   const child = spawn(cfg.editorPath, args, { detached: true, stdio: 'ignore', windowsHide: false });
-  child.on('error', (e) => console.warn('[Aether3D] Unity launch error:', e.message));
+  child.on('error', (e) => logger.warn({ err: e }, 'Unity launch error'));
   child.unref();
   return { ok: true, outputTail: `Unity Editor is starting with ${cfg.projectPath}${scenePath ? ` and will open ${scenePath}` : ''}.` };
 }

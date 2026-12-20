@@ -1,15 +1,27 @@
 // Admin.js
 
-// ── Auth guard (non-module: read localStorage directly) ──────────────────────
+// ── Auth guard (non-module: JWT lives in httpOnly cookie; localStorage caches user profile only) ──
+function getCsrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)ather_csrf=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+function adminHeaders(extra = {}) {
+    const headers = { ...extra };
+    const csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+    return headers;
+}
+
 (function adminAuthGuard() {
     try {
         const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-        if (!session.token) {
+        if (!session.user) {
             const next = encodeURIComponent(window.location.pathname);
             window.location.replace('/Login/login.html?next=' + next);
             return;
         }
-        if (session.user && session.user.role !== 'admin') {
+        if (session.user.role !== 'admin') {
             window.location.replace('/Customer/Customer.html');
         }
     } catch (e) {
@@ -360,23 +372,13 @@ function populateRealSessionInfo() {
     set('sessionBrowserVal', detectBrowser());
     set('sessionHostVal', location.host || 'localhost');
 
-    let expiryText = 'Active session';
+    let expiryText = 'httpOnly cookie (8h)';
     let statusText = 'Signed in';
     try {
         const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-        const token = session.token || '';
-        const parts = token.split('.');
-        if (parts.length === 3) {
-            const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-            if (payload.exp) {
-                const expDate = new Date(payload.exp * 1000);
-                if (expDate.getTime() < Date.now()) {
-                    expiryText = 'Expired';
-                    statusText = 'Expired';
-                } else {
-                    expiryText = expDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                }
-            }
+        if (!session.user) {
+            expiryText = 'Not signed in';
+            statusText = 'Signed out';
         }
     } catch { /* keep fallback */ }
     set('sessionExpiryVal', expiryText);
@@ -609,8 +611,15 @@ function clearSessionLogs() {
     renderAdminActivity();
 }
 
-function logoutAdmin() {
+async function logoutAdmin() {
     if (confirm('Are you sure you want to end your administrator session and log out?')) {
+        try {
+            await fetch('/api/users/logout', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: adminHeaders(),
+            });
+        } catch (e) { /* proceed with local redirect */ }
         localStorage.removeItem('ather_session');
         window.location.href = '/Login/login.html';
     }
@@ -642,14 +651,10 @@ async function handleQueueAction(buttonElement, decision) {
     // Update backend first (if this row came from the database)
     if (mongoId) {
         try {
-            const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-            const token   = session.token || '';
             const response = await fetch(`/api/requests/${mongoId}/status`, {
                 method:  'PATCH',
-                headers: {
-                    'Content-Type':  'application/json',
-                    'Authorization': `Bearer ${token}`,
-                },
+                credentials: 'same-origin',
+                headers: adminHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ status: newStatus }),
             });
 
@@ -1125,16 +1130,8 @@ async function loadRequestsFromServer() {
     }
 
     try {
-        const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-        const token   = session.token || '';
-
-        if (!token) {
-            window.location.replace('/Login/login.html?next=' + encodeURIComponent(window.location.pathname));
-            return;
-        }
-
         const response = await fetch('/api/requests?limit=100', {
-            headers: { 'Authorization': `Bearer ${token}` }
+            credentials: 'same-origin',
         });
 
         if (response.status === 401 || response.status === 403) {
@@ -1170,12 +1167,13 @@ const CATEGORY_FILTER_MAP = {
     'Environment': 'twins',
 };
 
-async function uploadMediaToGridFs(file, token) {
+async function uploadMediaToGridFs(file) {
     const fd = new FormData();
     fd.append('file', file);
     const res = await fetch('/api/media/upload', {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: adminHeaders(),
         body: fd,
     });
     const data = await res.json();
@@ -1187,8 +1185,7 @@ async function uploadMediaToGridFs(file, token) {
 
 async function publishCatalogAsset({ title, category, description, price, format, mediaFile, posterFile, submitBtn, onSuccess }) {
     const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-    const token = session.token || '';
-    if (!token) {
+    if (!session.user) {
         showAdminToast('Session expired. Please log in again.', 'error');
         return;
     }
@@ -1202,12 +1199,12 @@ async function publishCatalogAsset({ title, category, description, price, format
     submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading to server...';
 
     try {
-        const uploadedMedia = await uploadMediaToGridFs(mediaFile, token);
+        const uploadedMedia = await uploadMediaToGridFs(mediaFile);
         let thumbnailUrl = '';
         let thumbnailFileId = '';
 
         if (posterFile) {
-            const uploadedPoster = await uploadMediaToGridFs(posterFile, token);
+            const uploadedPoster = await uploadMediaToGridFs(posterFile);
             thumbnailUrl = uploadedPoster.url;
             thumbnailFileId = uploadedPoster.id;
         } else if (uploadedMedia.kind === 'image') {
@@ -1216,10 +1213,8 @@ async function publishCatalogAsset({ title, category, description, price, format
 
         const prodRes = await fetch('/api/products', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
+            credentials: 'same-origin',
+            headers: adminHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({
                 title,
                 category,
@@ -1277,12 +1272,11 @@ async function handlePublishModel(event) {
 
 async function deletePublishedModel(productId) {
     if (!confirm('Delete this published item and its media from server?')) return;
-    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-    const token = session.token || '';
     try {
         const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
             method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` },
+            credentials: 'same-origin',
+            headers: adminHeaders(),
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
@@ -1459,8 +1453,7 @@ async function handleDeliverModelSubmit(event) {
     }
 
     const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-    const token = session.token || '';
-    if (!token) {
+    if (!session.user) {
         showAdminToast('Session expired. Please log in again.', 'error');
         return;
     }
@@ -1477,7 +1470,8 @@ async function handleDeliverModelSubmit(event) {
 
         const res = await fetch(`/api/orders/${encodeURIComponent(targetId)}/deliver`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
+            credentials: 'same-origin',
+            headers: adminHeaders(),
             body: fd,
         });
         const data = await res.json();
@@ -1497,11 +1491,9 @@ async function handleDeliverModelSubmit(event) {
 }
 
 async function downloadAdminDelivery(identifier, fileName) {
-    const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-    const token = session.token || '';
     try {
         const res = await fetch(`/api/orders/${encodeURIComponent(identifier)}/delivery/download`, {
-            headers: { 'Authorization': `Bearer ${token}` },
+            credentials: 'same-origin',
         });
         if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
@@ -1631,12 +1623,11 @@ async function loadAdminOrders() {
     if (!tbody) return;
 
     const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
-    const token = session.token || '';
-    if (!token) return;
+    if (!session.user) return;
 
     try {
         const res = await fetch('/api/orders?limit=100', {
-            headers: { 'Authorization': `Bearer ${token}` },
+            credentials: 'same-origin',
         });
         const data = await res.json();
         if (!res.ok || !data.success) return;

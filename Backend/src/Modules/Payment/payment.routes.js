@@ -22,7 +22,7 @@ const paymentMutationLimiter = rateLimit({
 
 router.post("/create-intent",     authenticate,                       paymentMutationLimiter, createPaymentIntent);
 router.post("/verify",            authenticate,                       paymentMutationLimiter, verifyAndCapturePayment);
-router.post("/webhook",                                               paymentMutationLimiter, gatewayWebhook);
+router.post("/webhook",           express.raw({ type: "application/json", limit: "1mb" }), paymentMutationLimiter, gatewayWebhook);
 router.get("/mine",               authenticate,                                               getMyPayments);
 router.get("/",                   authenticate, requireRole("admin"),                         getAllPayments);
 router.get("/:paymentId",         authenticate,                                               getPaymentDetails);

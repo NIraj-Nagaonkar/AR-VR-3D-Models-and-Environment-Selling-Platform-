@@ -26,6 +26,10 @@ const userSchema = new mongoose.Schema(
       enum: ["customer", "admin"],
       default: "customer",
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     // ── Password Reset ────────────────────────────────────────────────────────
     passwordResetToken:   { type: String, select: false },
     passwordResetExpires: { type: Date,   select: false },

@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { logger } = require('../../config/logger');
 const { authenticate, requireRole } = require('../../middleware/authenticate');
 
 // All chat routes require a valid admin session — they use the server's paid AI keys
@@ -76,7 +77,7 @@ router.post('/', async (req, res) => {
             errorMsg.toLowerCase().includes('resource_exhausted');
 
           if (isHighDemandOrOverloaded && candidateModel !== fallbackModels[fallbackModels.length - 1]) {
-            console.warn(`[Ather3D AI] Model ${candidateModel} is experiencing high demand (HTTP ${response.status}). Failing over to next fallback model...`);
+            logger.warn({ model: candidateModel, status: response.status }, 'AI model high demand; failing over');
             await new Promise(r => setTimeout(r, 600));
             continue;
           }
@@ -96,7 +97,7 @@ router.post('/', async (req, res) => {
         });
 
       } catch (err) {
-        console.warn(`[Ather3D AI] Error requesting model ${candidateModel}:`, err.message);
+        logger.warn({ err, model: candidateModel }, 'AI model request failed');
         lastError = { message: err.message };
       }
     }
@@ -106,7 +107,7 @@ router.post('/', async (req, res) => {
       error: lastError || { message: 'All AI models are currently experiencing high demand. Please retry in a few seconds.' }
     });
   } catch (error) {
-    console.error('Chat endpoint error:', error);
+    (req.log || logger).error({ err: error }, 'Chat endpoint error');
     res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -243,7 +244,7 @@ router.post('/analyze-image', async (req, res) => {
             errorMsg.toLowerCase().includes('overloaded');
 
           if (isHighDemandOrOverloaded && candidateModel !== fallbackModels[fallbackModels.length - 1]) {
-            console.warn(`[Ather3D Vision] Model ${candidateModel} high demand (HTTP ${response.status}). Failing over...`);
+            logger.warn({ model: candidateModel, status: response.status }, 'Vision model high demand; failing over');
             await new Promise(r => setTimeout(r, 600));
             continue;
           }
@@ -263,7 +264,7 @@ router.post('/analyze-image', async (req, res) => {
         });
 
       } catch (err) {
-        console.warn(`[Ather3D Vision] Error requesting model ${candidateModel}:`, err.message);
+        logger.warn({ err, model: candidateModel }, 'Vision model request failed');
         lastError = { message: err.message };
       }
     }
@@ -274,7 +275,7 @@ router.post('/analyze-image', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Image analysis error:', error);
+    (req.log || logger).error({ err: error }, 'Image analysis error');
     res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -329,7 +330,7 @@ router.post('/proxy-image', async (req, res) => {
 
     res.json({ success: true, dataUrl: `data:${contentType};base64,${base64}`, base64, contentType });
   } catch (err) {
-    console.error('Image proxy error:', err);
+    (req.log || logger).error({ err }, 'Image proxy error');
     res.status(500).json({ success: false, message: err.message });
   }
 });

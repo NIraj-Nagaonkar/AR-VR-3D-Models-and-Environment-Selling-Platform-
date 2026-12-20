@@ -157,6 +157,7 @@ flowchart TD
 | `email` | String | Required, unique, lowercase, trimmed |
 | `password` | String | Bcrypt hash, `select: false` (never returned in queries) |
 | `role` | Enum | `"customer"` (default) \| `"admin"` (only via `seedAdmin.js`) |
+| `tokenVersion` | Number | Incremented on logout and password reset to revoke issued JWTs server-side |
 | `passwordResetToken` | String | SHA-256 hash of raw reset token, `select: false` |
 | `passwordResetExpires` | Date | Expiry timestamp (1 hour), `select: false` |
 
@@ -201,7 +202,8 @@ flowchart TD
 | `user` | ObjectId → `User` | Owning customer |
 | `product` / `request` | ObjectId | Linked `Product` (catalog purchase) or `Request` (`REQ-YYYY-XXXXXX` commission) |
 | `quantity` | Number | Item quantity ordered (`min: 1`) |
-| `amount` | Number | Total line/order price |
+| `amountPaise` | Number | Authoritative total price stored as safe non-negative integer paise (`₹1.00 = 100 paise`) |
+| `amount` | Number | Display rupee value derived from `amountPaise` |
 | `status` | Enum | Order lifecycle state (e.g. `Placed`, `InProgress`, `Delivered`, `Cancelled`) |
 | `paymentStatus` | String | Payment settlement state synchronized from MySQL `ar_vr_payment` |
 | `paymentId` / `transactionId` | String | Cross-database reference IDs linking MongoDB `Order` to MySQL payment records |
@@ -214,16 +216,18 @@ flowchart TD
 
 ### 3.7 MySQL Payment Database (`ar_vr_payment` — `Backend/src/Modules/Payment/ar_vr_payment.sql`)
 
-Managed via a `mysql2/promise` connection pool (`Backend/src/config/mysql.js`) with an automatic **60-second expiry sweeper** for stale pending intents:
+Managed via a `mysql2/promise` connection pool (`Backend/src/config/mysql.js`) with an automatic **60-second expiry sweeper** for stale pending intents and idempotent startup schema/index upgrades (`uq_attempt_idem`, `uq_txn_idem`, and `BIGINT UNSIGNED` `*_paise` columns backfilled from legacy `DECIMAL` columns).
+
+All payment, capture, order, and refund calculations operate strictly on **integer paise** (`Backend/src/Modules/Payment/money.js`), converting to rupees only for display and legacy columns:
 
 | Object | Kind | Purpose |
 |---|---|---|
-| `payment_intents` | Table | Master payment session header, customer reference, total amount, currency, HMAC verification state, and lifecycle status |
-| `payment_intent_items` | Table | Normalized cart/product/request line items tied to each payment intent (`quantity`, unit/line pricing, product/request references) |
-| `payment_attempts` | Table | Individual gateway payment attempt records per intent |
-| `payment_transactions` | Table | Verified financial settlement records (`transactionId`, gateway status, timestamps) |
-| `payment_refunds` | Table | Admin-initiated full or partial refund entries linked to transactions |
-| `payment_gateway_events` | Table | Recorded external/webhook gateway event payloads for idempotency & traceability |
+| `payment_intents` | Table | Master payment session header, customer reference, `amount_paise` / `amount_captured_paise` / `amount_refunded_paise`, currency, HMAC signature, and lifecycle status |
+| `payment_intent_items` | Table | Normalized cart/product/request line items tied to each payment intent (`quantity`, `unit_price_paise`, `line_amount_paise`, product/request references) |
+| `payment_attempts` | Table | Individual gateway payment attempt records per intent with `UNIQUE KEY uq_attempt_idem (idempotency_key)` and `amount_paise` |
+| `payment_transactions` | Table | Verified financial settlement records (`transactionId`, `amount_paise`, `refunded_amount_paise`, `UNIQUE KEY uq_txn_idem (idempotency_key)`, gateway status) |
+| `payment_refunds` | Table | Admin-initiated full or partial refund entries (`amount_paise`) linked to transactions |
+| `payment_gateway_events` | Table | Recorded **signature-verified** webhook gateway event payloads (`uq_gateway_event`) for deduplication & traceability |
 | `payment_audit_logs` | Table | Immutable audit trail capturing payment state transitions and administrative actions |
 | `v_payment_overview` | SQL View | Consolidated reporting view joining payment intents, item counts, and transaction settlement status |
 | `v_revenue_daily` | SQL View | Daily aggregated revenue summary across completed transactions |
@@ -374,19 +378,39 @@ Workspace (3D AI Agent tab) ──► POST /api/agent/runs { prompt, provider, m
 
 ## 6. Security Architecture & Gateways
 
-| Layer | File / Implementation |
-|---|---|
-| **Helmet & CSP** | `Backend/src/server.js`: `connectSrc: ["'self'"]`, CDN allowlists (`cdnjs.cloudflare.com`, `cdn.jsdelivr.net`, `fonts.googleapis.com`), Luma `mediaSrc`, `objectSrc: ["'none'"]`, `frameSrc: ["'none'"]` |
-| **CORS** | Restricted to `ALLOWED_ORIGINS` (`http://localhost:5000` default) |
-| **Rate Limiting** | API limiter scoped to `/api`: `1000 req / 15 min` (skips `/media/` streams) · Auth limiter (`/api/users/*`): `20 req / 15 min` (skips `GET` requests) |
-| **JWT & RBAC** | `authenticate.js`: Verifies Bearer JWT (`8h` expiry) and attaches live `User` from DB; `requireRole("admin")` enforces admin privileges |
-| **Payment Integrity** | `payment.controller.js`: Signs and verifies payment intents with HMAC-SHA256 (`PAYMENT_HMAC_SECRET`) alongside MySQL audit logs & parameterized queries (`mysql2`) |
-| **Private Deliverables** | GridFS `deliverables` bucket is never exposed statically; `/api/orders/:identifier/delivery/download` validates order ownership or admin role |
-| **Agent Policy & Hashing** | `agent.policy.js` & `agent.orchestrator.js`: Computes SHA-256 `commandHash` over `(execSpec, command, cwd)` and executes via `spawn(..., { shell: false })` with sensitive secrets stripped from child env |
-| **SSRF Protection** | `/api/chat/proxy-image`: Allows only `storage.cdn-luma.com`, `cdn.lumalabs.ai`, `assets.lumalabs.ai`, `storage.lumalabs.ai` and blocks private/loopback IP ranges |
-| **Open Redirect Defense** | `Front-end/Login/login.js`: Validates `?next=` so only single-leading-slash relative paths are accepted (blocks `//evil.com` and `javascript:...`) |
-| **XSS Prevention** | `toast.js`, `login.js`, `reset-password.js`, `Customer.js`, `Cart.js`, `Orders.js`, `Admin.js` use `escapeHtml()` / `textContent` and validate media URL protocols |
-| **Data Masking & Private Disk** | `User.password` & `Product.assetKey` have `select: false`; `Backend/uploads/` is never statically mounted |
+| Layer | What It Does | Key File(s) |
+|---|---|---|
+| **CSP & Headers** | Helmet security headers; `script-src` drops `'unsafe-inline'` and uses a per-request nonce for `Workspace.html`. `script-src-attr` stays temporary until item 4.14. | `server.js` |
+| **CORS** | Allows `ALLOWED_ORIGINS` and same-origin requests only. | `server.js` |
+| **Rate Limiting** | `/api`: `1000 / 15 min` (skips `/media/`). `/api/users/*` mutations: `50 / 15 min`. | `server.js` |
+| **Auth Cookies & CSRF** | JWT lives in an `httpOnly`, `SameSite=Strict` cookie (`ather_token`, `Secure` in prod/HTTPS). State-changing cookie calls need matching `X-CSRF-Token` header (`ather_csrf`). | `middleware/csrf.js`, `shared/auth.js` |
+| **JWT & Revocation** | Accepts `Authorization: Bearer` or `ather_token` cookie only (**never** `?token=`). Checks `tokenVersion` so logout and password reset revoke old tokens immediately. | `middleware/authenticate.js` |
+| **Secrets Check** | One shared HMAC helper — no `"ather3d"` fallback. Server refuses to start if `JWT_SECRET`, `MONGO_URI`, `PAYMENT_HMAC_SECRET` (16+ chars), or `PAYMENT_WEBHOOK_SECRET` (16+ chars) is missing. | `server.js`, `payment.secret.js` |
+| **Webhooks** | Uses `express.raw()` to verify `x-webhook-signature` against raw bytes with `PAYMENT_WEBHOOK_SECRET`. Bad/missing signatures return `401` before any DB write; events deduplicate by `eventId`. | `payment.routes.js`, `payment.controller.js` |
+| **Idempotency & Money** | `/verify` requires a client `idempotencyKey` (8–80 chars) backed by `UNIQUE` indexes. All totals and refunds run in integer paise. | `payment.controller.js`, `money.js` |
+| **Atomic Ledger Sync** | Direct orders fail loudly (`503`) if MySQL is down. Writes MySQL first (uncommitted), inserts MongoDB orders, then commits — rolling back on error. | `order.controller.js` |
+| **Agent Guard** | Hashes each command (`SHA-256`), runs with `shell: false`, strips secrets from child env, and **refuses startup** if `NODE_ENV=production` and `AGENT_AUTO_APPROVE=true`. | `agent.policy.js`, `server.js` |
+| **Structured Logs** | `pino` JSON logs with `X-Request-Id` correlation IDs and automatic `[REDACTED]` masking of passwords, tokens, cookies, card numbers, and CVV. | `config/logger.js` |
+| **SSRF / Redirect / XSS** | Allowlisted Luma proxy hosts, single-slash `?next=` validation, `escapeHtml()` / `textContent`, `select: false` on secrets, and private `Backend/uploads/`. | `chat.routes.js`, `login.js`, frontend |
+
+### Security & Quality Roadmap Status
+
+| Item | Status | Summary |
+|---|---|---|
+| **Rotate secrets** | Done (local) | Rotated `JWT_SECRET`, `PAYMENT_HMAC_SECRET`, `PAYMENT_WEBHOOK_SECRET` — *rotate `GEMINI_API_KEY`, `LUMA_API_KEY`, `MYSQL_PASSWORD`, and `ADMIN_PASSWORD` manually* |
+| **4.2** Webhook HMAC | Done | Raw-body signature check; `401` before DB write; dedup + state updates |
+| **4.3** Secret helper | Done | Removed `"ather3d"` fallback; shared helper, min 16 chars |
+| **4.4** URL tokens | Done | Removed `?token=` from `authenticate.js` |
+| **4.5** Cookies, CSRF, CSP | Done | `httpOnly` cookie + CSRF + `tokenVersion` + nonce CSP on `script-src` |
+| **4.6** Idempotency keys | Done | Requires 8–80 char key + `UNIQUE` DB indexes |
+| **4.7** Ledger sync errors | Done | Fails loudly (`503`) and rolls back on failure |
+| **4.9** Auto-approve guard | Done | Blocks `AGENT_AUTO_APPROVE=true` in production |
+| **4.10** Integer paise | Done | `BIGINT` `*_paise` columns, `Order.amountPaise`, refund reconciliation test |
+| **4.11** Tests & CI | Done | Jest + Supertest suites (`npm test`) + GitHub Actions CI |
+| **4.12** Structured logging | Done | `pino` + request IDs + secret redaction |
+| **4.1** Card handling | Deferred | Planned for last (demo cleanup or Razorpay/Stripe Checkout) |
+| **4.8** Password/lockout | Skipped | Skipped for now |
+| **4.13–4.15** Phase 3 | Pending | Docker/portability, splitting `Admin.js`/`AiAgent.js` + inline handlers, doc cleanup |
 
 ---
 
@@ -406,7 +430,18 @@ Workspace (3D AI Agent tab) ──► POST /api/agent/runs { prompt, provider, m
 
 ## 8. Tech Stack & Project Structure
 
-**Packages (`package.json`)**: `express`, `mongoose`, `mysql2`, `bcryptjs`, `jsonwebtoken`, `dotenv`, `cors`, `helmet`, `express-rate-limit`, `multer`, `nodemailer`, and `nodemon` (`devDependencies`).
+**Packages (`package.json`)**:
+- **Runtime:** `express`, `mongoose`, `mysql2`, `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `dotenv`, `cors`, `helmet`, `express-rate-limit`, `multer`, `nodemailer`, `pino`, `sharp`, `adm-zip`, `tar`, `fbx2gltf`, `@gltf-transform/*`.
+- **Dev & Test:** `jest`, `supertest`, `mongodb-memory-server`, `nodemon`.
+
+**Key Additions:**
+- `Backend/src/config/logger.js` — `pino` structured logger with `X-Request-Id` middleware & secret redaction.
+- `Backend/src/middleware/csrf.js` — Double-submit CSRF cookie middleware & cookie helpers.
+- `Backend/src/Modules/Payment/payment.secret.js` — Shared HMAC secret/signature helper (no fallbacks, min 16 chars).
+- `Backend/src/Modules/Payment/money.js` — Exact integer paise arithmetic helpers.
+- `Backend/tests/` & `jest.config.js` — Automated unit/integration tests (`auth.test.js`, `payments.test.js`, `agentPolicy.test.js`, `logger.test.js`).
+- `.github/workflows/ci.yml` — GitHub Actions CI (`npm ci`, `npm test`, `npm audit --audit-level=high`).
+- `.env.example` — Committed template documenting required variables with placeholders only.
 
 ```text
 Major/ (local runtime directory: C:\MajorApp)
@@ -481,7 +516,9 @@ node Backend/src/server.js                                         # Standard st
 | `MYSQL_HOST` / `MYSQL_PORT` | Payments | `127.0.0.1` / `3306` | MySQL server host & port |
 | `MYSQL_USER` / `MYSQL_PASSWORD` | Payments | `root` / `<password>` | MySQL credentials for payment ledger pool |
 | `MYSQL_DATABASE` | Payments | `ar_vr_payment` | Target MySQL payment schema |
-| `PAYMENT_HMAC_SECRET` | Payments | — | Secret key used to sign/verify payment intents with HMAC-SHA256 |
+| `PAYMENT_HMAC_SECRET` | **Yes** | — | Secret key (min 16 chars, distinct from `JWT_SECRET`) used to sign/verify payment intents with HMAC-SHA256 |
+| `PAYMENT_WEBHOOK_SECRET` | **Yes** | — | Dedicated secret key (min 16 chars, distinct from `PAYMENT_HMAC_SECRET` & `JWT_SECRET`) used to verify raw-body `x-webhook-signature` headers |
+| `LOG_LEVEL` | — | `info` | `pino` log level (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`) |
 | `JWT_SECRET` | **Yes** | — | Signing key for 8h JWT tokens (server refuses to start if unset) |
 | `ALLOWED_ORIGINS` | — | `http://localhost:5000` | Comma-separated CORS origins |
 | `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed | — | Admin account credentials used by `seedAdmin.js` |
@@ -534,9 +571,10 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
   ```
 
 ### 11.2 Users (`/api/users`)
-- **`POST /api/users/signup`** *(Public · Rate-limited)* — Body: `{ "name", "email", "password" }` (min 6 chars) → `201`: `{ success, token, user }`
-- **`POST /api/users/login`** *(Public · Rate-limited)* — Body: `{ "email", "password" }` → `200`: `{ success, token, user }`
-- **`GET /api/users/me`** *(Authenticated)* → `200`: `{ success: true, user }`
+- **`POST /api/users/signup`** *(Public · Rate-limited)* — Body: `{ "name", "email", "password" }` (min 6 chars) → `201`: sets `httpOnly` `ather_token` & `ather_csrf` cookies and returns `{ success, token, user }`
+- **`POST /api/users/login`** *(Public · Rate-limited)* — Body: `{ "email", "password" }` → `200`: sets `httpOnly` `ather_token` & `ather_csrf` cookies and returns `{ success, token, user }`
+- **`POST /api/users/logout`** *(Authenticated · CSRF-protected for cookies)* — Increments `user.tokenVersion` to revoke issued JWTs server-side and clears auth/CSRF cookies → `200`: `{ success: true, message }`
+- **`GET /api/users/me`** *(Authenticated)* → `200`: `{ success: true, user }` (ensures `ather_csrf` cookie is set)
 - **`POST /api/users/forgot-password`** *(Public · Rate-limited)* — Body: `{ "email" }` → `200`: `{ success: true, message }` *(includes `devResetUrl` only when `NODE_ENV=development`)*
 - **`POST /api/users/reset-password/:token`** *(Public · Rate-limited)* — Body: `{ "password" }` → `200`: `{ success: true, message }`
 
@@ -580,8 +618,8 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 - **`PATCH /api/requests/:id/status`** *(Admin)* — Body: `{ "status": "Accepted", "adminNote": "...", "quotedPrice": 7500 }` → `200`.
 
 ### 11.6 Orders & Private Delivery (`/api/orders`)
-- **`POST /api/orders`** *(Authenticated)* — Direct single-item/commission order creation; syncs ledger entry to MySQL (`syncDirectOrdersToMySQL`).
-- **`POST /api/orders/checkout`** *(Authenticated)* — Creates orders from cart items (`quantity`, `amount`) and links settlement records.
+- **`POST /api/orders`** *(Authenticated)* — Direct single-item/commission order creation; persists atomically with MySQL ledger via `createOrdersWithLedger` (returns `503 PAYMENT_DB_UNAVAILABLE` if MySQL is disconnected).
+- **`POST /api/orders/checkout`** *(Authenticated)* — Creates orders from cart items (`quantity`, `amountPaise`, `amount`) and links settlement records atomically via `createOrdersWithLedger`.
 - **`GET /api/orders/mine`** *(Authenticated)* → `200`: `{ success, orders }` sorted newest-first (`{ createdAt: -1, _id: -1 }`).
 - **`GET /api/orders`** *(Admin)* → `200`: `{ success, orders }` across all customers sorted newest-first.
 - **`POST /api/orders/:identifier/deliver`** *(Admin)* — `multipart/form-data` deliverable file; `:identifier` accepts MongoDB ID, `ORD-YYYY-XXXXXX`, or `REQ-YYYY-XXXXXX`. Stores file in private GridFS **`deliverables`** bucket and marks order `Delivered`.
@@ -589,9 +627,9 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 - **`PATCH /api/orders/:id/status`** *(Admin)* — Updates order status (`Placed`, `InProgress`, `Delivered`, `Cancelled`).
 
 ### 11.7 Payments — MySQL Gateway (`/api/payments`)
-- **`POST /api/payments/create-intent`** *(Authenticated)* — Creates an HMAC-SHA256 signed payment intent and writes `payment_intents` + `payment_intent_items` + `payment_audit_logs` in MySQL `ar_vr_payment`.
-- **`POST /api/payments/verify`** *(Authenticated)* — Verifies HMAC signature & payment completion, logs `payment_attempts` + `payment_transactions` in MySQL, and creates/updates MongoDB `Order` records.
-- **`POST /api/payments/webhook`** *(Gateway Webhook)* — Handles external gateway notifications into `payment_gateway_events` and reconciles payment status.
+- **`POST /api/payments/create-intent`** *(Authenticated)* — Creates an HMAC-SHA256 signed payment intent using integer paise (`amountPaise`, `amount`) and writes `payment_intents` + `payment_intent_items` + `payment_audit_logs` in MySQL `ar_vr_payment`.
+- **`POST /api/payments/verify`** *(Authenticated)* — Requires client-supplied `idempotencyKey` (8–80 chars, unique-indexed in MySQL); verifies HMAC signature & payment completion, logs `payment_attempts` + `payment_transactions` in MySQL, and creates/updates MongoDB `Order` records. Returns `400` on missing/short key and `409 DUPLICATE_KEY` on replay.
+- **`POST /api/payments/webhook`** *(Gateway Webhook · Raw Body HMAC)* — Reads exact raw JSON bytes via `express.raw()` and verifies `x-webhook-signature` using dedicated `PAYMENT_WEBHOOK_SECRET`. Rejects unsigned/mismatched payloads with `401 INVALID_WEBHOOK_SIGNATURE` before any DB write; requires `eventId`/`id` for deduplication and transitions `PENDING`/`PROCESSING` intents (`CAPTURED` / `FAILED`) only after verification.
 - **`GET /api/payments/mine`** *(Authenticated)* — Lists the authenticated user's payment history from MySQL.
 - **`GET /api/payments`** *(Admin)* — Lists all payment records (`v_payment_overview`) and gateway ledger details.
 - **`GET /api/payments/:paymentId`** *(Owner or Admin)* — Returns full payment intent, items, attempts, and transaction details.
@@ -613,13 +651,28 @@ Every response returns `{ success: true, ... }` or `{ success: false, code, mess
 ```json
 { "success": false, "code": "AUTH_REQUIRED", "message": "Authentication token required" }
 ```
-`AUTH_REQUIRED` (401) · `FORBIDDEN` (403) · `VALIDATION_FAILED` (400) · `NOT_FOUND` (404) · `DUPLICATE_KEY` (409) · `FILE_TOO_LARGE` (413) · `RATE_LIMIT` (429) · `UNITY_NOT_FOUND` (400) · `SERVER_ERROR` (500).
+`AUTH_REQUIRED` (401) · `INVALID_WEBHOOK_SIGNATURE` (401) · `CSRF_INVALID` (403) · `FORBIDDEN` (403) · `VALIDATION_FAILED` (400) · `NOT_FOUND` (404) · `DUPLICATE_KEY` (409) · `FILE_TOO_LARGE` (413) · `RATE_LIMIT` (429) · `PAYMENT_DB_UNAVAILABLE` (503) · `UNITY_NOT_FOUND` (400) · `SERVER_ERROR` (500).
 
 ---
 
 ## 12. Testing & Troubleshooting
 
-### Running the Master Test Suite
+### Automated Unit & Integration Tests (Jest + Supertest)
+Run without needing live MongoDB or MySQL servers:
+```powershell
+npm test
+```
+Runs 4 suites (16 tests) under `Backend/tests/`:
+- **`auth.test.js`** — `httpOnly` `SameSite=Strict` cookies, `?token=` rejection, CSRF double-submit enforcement, `tokenVersion` logout revocation, RBAC `403`, and CSP nonce check on `Workspace.html`.
+- **`payments.test.js`** — Integer paise math, secret length validation, mandatory 8–80 char `idempotencyKey`, raw-body webhook HMAC (`401` before DB writes + dedup), partial-refund reconciliation (`sum <= amount_captured_paise`), and fail-loud `503` on missing MySQL.
+- **`agentPolicy.test.js`** — Blocks `AGENT_AUTO_APPROVE=true` when `NODE_ENV=production`.
+- **`logger.test.js`** — Confirms `pino` redacts `password`, `token`, `cardNumber`, `cvv`, `authorization`, and `cookie`.
+
+GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`, and `npm audit --audit-level=high` on pushes and PRs to `main`/`master`.
+
+> **Note:** `mongodb-memory-server` is included in `devDependencies`, though its downloaded `mongod.exe` binary can hit `spawn UNKNOWN` on some Windows/OneDrive setups; `auth.test.js` uses an in-memory `User` store mock with real Supertest + Express middleware so tests run reliably everywhere.
+
+### Manual End-to-End Smoke Script
 Ensure MongoDB, MySQL (`ar_vr_payment`), and the Express server are running, then run:
 ```powershell
 cd C:\MajorApp
@@ -632,6 +685,6 @@ Covers health checks, all HTML pages & Helmet CSP headers, Admin/Customer auth, 
 - **`Cannot find module 'mysql2/promise'`**: Run `npm install` in the active working directory (`C:\MajorApp` or workspace root) so `mysql2` is installed in `node_modules`.
 - **MySQL connection or `ar_vr_payment` missing (`mysql: false` in `/api/health`)**: Confirm MySQL service is running, verify `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE=ar_vr_payment` in `.env`, and import `Backend/src/Modules/Payment/ar_vr_payment.sql`.
 - **`Port 5000 already in use (EADDRINUSE)`**: Terminate the existing Node process (`Get-NetTCPConnection -LocalPort 5000`) or change `PORT` in `.env`.
-- **`429 Too many requests`**: Auth limiter caps non-GET `/api/users/*` requests at 20 per 15 minutes; general `/api` routes allow 1000 requests per 15 minutes (excluding `/media/` streams).
+- **`429 Too many requests`**: Auth limiter caps non-GET `/api/users/*` requests at 50 per 15 minutes; general `/api` routes allow 1000 requests per 15 minutes (excluding `/media/` streams).
 - **Password reset email not arriving**: Set `SMTP_USER` and a Google App Password in `SMTP_PASS` inside `.env` (or use `NODE_ENV=development` for local in-modal reset links) and ensure the target email is signed up in MongoDB.
 - **Unity build issues**: Verify `UNITY_EDITOR_PATH` and `UNITY_PROJECT_PATH`, confirm `Assets/Editor/Aether3D/*.cs` compiles cleanly without Console errors, and inspect `GET /api/agent/health`.

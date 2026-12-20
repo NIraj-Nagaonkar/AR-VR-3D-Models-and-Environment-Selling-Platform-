@@ -17,6 +17,7 @@
  *   - Runs left RUNNING by a server restart are marked FAILED on startup.
  */
 const path = require('path');
+const { logger } = require('../../config/logger');
 const fs = require('fs');
 const AgentRun = require('./agentRun.model');
 const AgentStep = require('./agentStep.model');
@@ -147,7 +148,7 @@ async function advanceRun(runId) {
   } else {
     run.status = 'RUNNING';
     await run.save();
-    setImmediate(() => executeStep(run._id, step._id).catch(err => console.error('[Aether3D agent]', err)));
+    setImmediate(() => executeStep(run._id, step._id).catch(err => logger.error({ err, runId: String(run._id) }, 'Agent step execution failed')));
   }
 }
 
@@ -245,7 +246,7 @@ async function handleDecision({ runId, stepId, decision, note }) {
   } else {
     run.status = 'RUNNING';
     await run.save();
-    setImmediate(() => executeStep(run._id, step._id).catch(err => console.error('[Aether3D agent]', err)));
+    setImmediate(() => executeStep(run._id, step._id).catch(err => logger.error({ err, runId: String(run._id) }, 'Agent step execution failed')));
   }
 
   return { run: await AgentRun.findById(runId), step };
@@ -286,7 +287,7 @@ async function recoverInterruptedRuns() {
     { _id: { $in: stuck.map(s => s.runId) }, status: { $nin: TERMINAL } },
     { status: 'FAILED', error: 'Interrupted: the server restarted while a step was running. Click Retry.' }
   );
-  console.log(`[Aether3D agent] Marked ${stuck.length} interrupted step(s) as failed.`);
+  logger.info({ count: stuck.length }, 'Marked interrupted agent steps as failed');
 }
 
 module.exports = { startRun, advanceRun, handleDecision, retryRun, cancelRun, recoverInterruptedRuns, getJobDir };

@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      saveSession(data.token, data.user);
+      saveSession(data.user);
       showAlert('Account created! Redirecting...', 'success');
 
       setTimeout(() => {

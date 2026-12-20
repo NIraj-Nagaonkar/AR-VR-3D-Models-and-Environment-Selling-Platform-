@@ -1,6 +1,7 @@
 const { spawn, exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../../config/logger');
 
 const activeProcesses = new Map(); // runId -> childProcess
 const cancelHooks = new Map();     // runId -> () => void (live-mode Unity jobs etc.)
@@ -9,7 +10,7 @@ function killProcessTree(pid) {
   if (!pid) return;
   if (process.platform === 'win32') {
     exec(`taskkill /PID ${pid} /T /F`, (err) => {
-      if (err) console.warn(`taskkill warning for PID ${pid}:`, err.message);
+      if (err) logger.warn({ err, pid }, 'taskkill warning');
     });
   } else {
     try {

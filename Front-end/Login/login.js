@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      saveSession(data.token, data.user);
+      saveSession(data.user);
       showAlert('Login successful! Redirecting...', 'success');
 
       // Validate ?next= return path — prevent script injection (javascript:...) and open redirects (// or http)

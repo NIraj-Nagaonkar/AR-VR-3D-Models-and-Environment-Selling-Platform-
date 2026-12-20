@@ -1,7 +1,7 @@
 /**
  * Shared helpers for Customer portal pages (Customer.html & Orders.html)
  */
-import { getToken, getUser, logout } from '../shared/auth.js';
+import { isLoggedIn, getUser, logout } from '../shared/auth.js';
 import { api } from '../shared/api.js';
 import { showToast } from '../shared/ui/toast.js';
 
@@ -282,8 +282,7 @@ export function renderDeliveryBoxHtml(delivery, identifier) {
 }
 
 export async function downloadDeliveredModel(identifier, fileName, btnEl = null) {
-  const token = getToken();
-  if (!token) {
+  if (!isLoggedIn()) {
     showToast('Please log in to download your model.', 'error');
     return;
   }
@@ -296,7 +295,7 @@ export async function downloadDeliveredModel(identifier, fileName, btnEl = null)
 
   try {
     const res = await fetch(`/api/orders/${encodeURIComponent(identifier)}/delivery/download`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
     });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));

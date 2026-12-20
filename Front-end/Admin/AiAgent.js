@@ -1,15 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
 
-  // --- Authentication Helpers & Admin Guard ---
-  function getAuthToken() {
-    try {
-      const raw = localStorage.getItem('ather_session');
-      if (raw) {
-        const sess = JSON.parse(raw);
-        if (sess && sess.token) return sess.token;
-      }
-    } catch (e) {}
-    return (localStorage.getItem('aether_auth_token') || localStorage.getItem('ather_auth_token') || '');
+  // --- Authentication Helpers & Admin Guard (httpOnly cookie + CSRF double-submit) ---
+  function getCsrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)ather_csrf=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : '';
   }
 
   function getAuthUser() {
@@ -26,9 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function authHeaders(extraHeaders = {}) {
-    const token = getAuthToken();
     const headers = { ...extraHeaders };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-Token'] = csrf;
     return headers;
   }
 
@@ -59,10 +53,9 @@ document.addEventListener('DOMContentLoaded', () => {
     showWorkspaceToast('Asset link copied to clipboard!', 'success');
   };
 
-  // Admin Guard: must have valid admin token
-  const currentToken = getAuthToken();
+  // Admin Guard: JWT lives in httpOnly cookie; localStorage caches user profile metadata
   const currentUser = getAuthUser();
-  if (!currentToken || currentUser?.role !== 'admin') {
+  if (!currentUser || currentUser.role !== 'admin') {
     const next = encodeURIComponent(window.location.pathname || '/Admin/AiAgent.html');
     window.location.href = `/Login/login.html?next=${next}`;
     return;
@@ -1823,15 +1816,14 @@ Your responsibilities:
     if (!userProfileModal) return;
 
     let user = getAuthUser();
-    const token = getAuthToken();
 
     renderProfileDetails(user);
     userProfileModal.style.display = 'flex';
 
-    if (token) {
+    if (user) {
       try {
         const res = await fetch('/api/users/me', {
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'same-origin',
         });
         if (res.ok) {
           const data = await res.json();
@@ -1903,8 +1895,16 @@ Your responsibilities:
   });
 
   // End Session & Log Out
-  btnProfileLogout?.addEventListener('click', () => {
+  btnProfileLogout?.addEventListener('click', async () => {
     if (confirm('Are you sure you want to end your session and log out?')) {
+      try {
+        await fetch('/api/users/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders(),
+        });
+      } catch (e) { /* proceed with local redirect */ }
+      localStorage.removeItem('ather_session');
       localStorage.removeItem('aether_auth_token');
       localStorage.removeItem('ather_auth_token');
       localStorage.removeItem('aether_user_data');

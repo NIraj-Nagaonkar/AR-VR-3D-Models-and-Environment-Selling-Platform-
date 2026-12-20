@@ -3,6 +3,8 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 const User = require("./user.model");
+const { logger } = require("../../config/logger");
+const { issueAuthCookies, ensureCsrfCookie, clearAuthCookies } = require("../../middleware/csrf");
 
 async function sendPasswordResetEmail({ to, name, resetUrl }) {
   const user = process.env.SMTP_USER;
@@ -41,15 +43,20 @@ async function sendPasswordResetEmail({ to, name, resetUrl }) {
     `,
   });
 
-  console.log(`[Auth] Password reset email sent to ${to}`);
+  logger.info({ to }, "Password reset email sent");
   return { sent: true };
 }
 
 const generateToken = (user) =>
   jwt.sign(
-    { id: user._id, role: user.role, email: user.email },
+    {
+      id: user._id,
+      role: user.role,
+      email: user.email,
+      tv: typeof user.tokenVersion === "number" ? user.tokenVersion : 0,
+    },
     process.env.JWT_SECRET,
-    { expiresIn: "8h" }  // 8-hour session; sufficient for a working day
+    { expiresIn: "8h" }  // 8-hour session; revocable via tokenVersion on logout/reset
   );
 
 // ── Signup ────────────────────────────────────────────────────────────────────
@@ -83,6 +90,7 @@ const signup = async (req, res, next) => {
     });
 
     const token = generateToken(user);
+    issueAuthCookies(res, req, token);
     res.status(201).json({
       success: true,
       message: "Account created successfully",
@@ -117,6 +125,7 @@ const login = async (req, res, next) => {
     }
 
     const token = generateToken(user);
+    issueAuthCookies(res, req, token);
     res.json({
       success: true,
       message: "Login successful",
@@ -128,9 +137,22 @@ const login = async (req, res, next) => {
   }
 };
 
+// ── Logout (server-side revocation via tokenVersion) ─────────────────────────
+// @route  POST /api/users/logout   (protected)
+const logout = async (req, res, next) => {
+  try {
+    await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
+    clearAuthCookies(res, req);
+    res.json({ success: true, message: "Logged out successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ── Get current user ──────────────────────────────────────────────────────────
 // @route  GET /api/users/me   (protected by authenticate middleware)
 const getMe = async (req, res) => {
+  ensureCsrfCookie(res, req);
   res.json({ success: true, user: req.user });
 };
 
@@ -168,18 +190,15 @@ const forgotPassword = async (req, res, next) => {
       const mailRes = await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl });
       emailSent = mailRes.sent;
       if (!mailRes.sent && process.env.NODE_ENV !== "development") {
-        console.warn(`[Auth] Password reset requested for ${user.email}, but SMTP_USER/SMTP_PASS are not configured in .env.`);
+        (req.log || logger).warn({ email: user.email }, "Password reset requested, but SMTP_USER/SMTP_PASS are not configured");
       }
     } catch (mailErr) {
-      console.error("[Auth] Failed to send password reset email:", mailErr.message);
+      (req.log || logger).error({ err: mailErr }, "Failed to send password reset email");
     }
 
-    // Log to server console in development when no email service is configured
+    // Log to server logger in development when no email service is configured
     if (!emailSent && process.env.NODE_ENV === "development") {
-      console.log("\n========== PASSWORD RESET LINK (DEV) ==========");
-      console.log(`User : ${user.email}`);
-      console.log(`Link : ${resetUrl}`);
-      console.log("===============================================\n");
+      (req.log || logger).info({ email: user.email }, "Password reset link generated in development (SMTP not configured)");
     }
 
     const responsePayload = { success: true, message: "If that email is registered you will receive a reset link." };
@@ -224,6 +243,7 @@ const resetPassword = async (req, res, next) => {
     user.password             = await bcrypt.hash(password, 12);
     user.passwordResetToken   = undefined;
     user.passwordResetExpires = undefined;
+    user.tokenVersion         = (user.tokenVersion || 0) + 1;
     await user.save();
 
     res.json({ success: true, message: "Password reset successful. You can now log in." });
@@ -232,4 +252,4 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
-module.exports = { signup, login, getMe, forgotPassword, resetPassword };
+module.exports = { signup, login, logout, getMe, forgotPassword, resetPassword };

@@ -171,7 +171,7 @@ const getAgentHealth = (req, res) => {
       },
       providers: providerCatalogue(),
       defaultProvider: defaultProvider(),
-      autoApprove: process.env.AGENT_AUTO_APPROVE === 'true',
+      autoApprove: process.env.NODE_ENV !== 'production' && process.env.AGENT_AUTO_APPROVE === 'true',
       maxSteps: parseInt(process.env.AGENT_MAX_STEPS, 10) || 12
     }
   });

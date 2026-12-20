@@ -5,7 +5,7 @@
  */
 
 import { requireLogin } from '../../shared/guard.js';
-import { isAdmin, isLoggedIn, getToken } from '../../shared/auth.js';
+import { isAdmin, isLoggedIn } from '../../shared/auth.js';
 import { api } from '../../shared/api.js';
 import { showToast } from '../../shared/ui/toast.js';
 import { WorkshopViewer, FINISHES, prettyName } from './viewer.js?v=7';
@@ -241,7 +241,6 @@ async function openModel(entry, { state = null, offerAR = false, keepDraft = fal
 
   try {
     await viewer.loadUrl(entry.fileUrl, {
-      headers: { Authorization: `Bearer ${getToken()}` },
       config: cfgOf(entry),
       onProgress: (f) => { bar.style.width = `${Math.round(f * 100)}%`; },
     });

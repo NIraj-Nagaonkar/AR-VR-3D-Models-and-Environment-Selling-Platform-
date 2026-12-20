@@ -6,9 +6,21 @@
  */
 const crypto = require('crypto');
 const path = require('path');
+const { logger } = require('../../config/logger');
 const { planBuild, getUnityConfig } = require('./unityBridge');
 
-const AUTO_APPROVE_ALL = process.env.AGENT_AUTO_APPROVE === 'true';
+function isAutoApproveEnabled() {
+  const requested = process.env.AGENT_AUTO_APPROVE === 'true';
+  if (requested && process.env.NODE_ENV === 'production') {
+    throw new Error('AGENT_AUTO_APPROVE=true is forbidden when NODE_ENV=production.');
+  }
+  return requested;
+}
+
+const AUTO_APPROVE_ALL = isAutoApproveEnabled();
+if (AUTO_APPROVE_ALL) {
+  logger.warn('AGENT_AUTO_APPROVE=true is enabled; human approval gates are bypassed in this non-production environment.');
+}
 
 const TOOL_CATALOGUE = {
   plan_model: {
@@ -75,9 +87,9 @@ function validateToolCall(toolName, rawArgs, context) {
     displayCommand: built.display,
     cwd: built.cwd,
     commandHash: hashSpec(built.spec, built.display, built.cwd),
-    requiresApproval: AUTO_APPROVE_ALL ? false : def.requiresApproval,
+    requiresApproval: (AUTO_APPROVE_ALL && process.env.NODE_ENV !== 'production') ? false : def.requiresApproval,
     optional: !!def.optional
   };
 }
 
-module.exports = { TOOL_CATALOGUE, validateToolCall, hashSpec };
+module.exports = { TOOL_CATALOGUE, validateToolCall, hashSpec, isAutoApproveEnabled };
