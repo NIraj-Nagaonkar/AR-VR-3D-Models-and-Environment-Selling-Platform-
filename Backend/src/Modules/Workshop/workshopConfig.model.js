@@ -1,9 +1,9 @@
 const mongoose = require("mongoose");
 
 /**
- * WorkshopConfig — a configuration a client saved while exploring a model
- * (chosen colours, finishes, hidden parts, explode amount). Admins can see every
- * saved configuration, so a client can "send" the exact look they want.
+ * WorkshopConfig — a configuration saved privately by a user for one of their own
+ * Workshop models (chosen colours, finishes, hidden parts, explode amount).
+ * Strictly scoped to `userId` — no other user or admin can view or delete it.
  */
 const workshopConfigSchema = new mongoose.Schema(
   {

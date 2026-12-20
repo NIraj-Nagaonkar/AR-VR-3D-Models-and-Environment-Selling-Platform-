@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aether3D - AI Agent</title>
-  <link rel="stylesheet" href="AiAgent.css?v=skyblue" />
+  <link rel="stylesheet" href="AiAgent.css?v=clean5" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -67,13 +67,10 @@
     <main class="main-content">
       <header class="top-nav">
         <div class="top-nav-left">
-          <button class="icon-btn-ghost top-menu-btn" id="topNavMenuBtn" title="Toggle Sidebar">
-            <i class="fa-solid fa-bars"></i>
-          </button>
           <div class="breadcrumbs">
-            <span class="crumb-link">Aether3D</span>
+            <a href="Admin.html" class="crumb-link">Aether3D</a>
             <span class="crumb-sep">/</span>
-            <span class="crumb-current" id="breadcrumbActiveTitle">AI Agent</span>
+            <span class="crumb-current" id="breadcrumbActiveTitle">Ai Agent</span>
           </div>
         </div>
 
@@ -143,11 +140,6 @@
 
           <div class="floating-input-card">
             <div class="input-card-inner">
-              <input type="file" id="promptAttachmentInput" accept=".glb,.gltf,.obj,image/*" style="display: none;" />
-              <button type="button" class="btn-attach" id="btnAttachPrompt" title="Attach Reference File">
-                <i class="fa-solid fa-plus"></i>
-              </button>
-
               <textarea
                 id="promptInput"
                 rows="1"
@@ -155,18 +147,28 @@
                 autofocus
               ></textarea>
 
-              <div class="input-actions-right">
-                <div class="agent-model-picker" id="agentModelPicker" title="AI provider and model">
-                  <select id="agentProviderSelect" aria-label="AI provider"></select>
-                  <input type="text" id="agentModelInput" aria-label="Model name (optional)" placeholder="model" spellcheck="false" />
+              <div class="input-toolbar">
+                <div class="input-actions-left">
+                  <input type="file" id="promptAttachmentInput" accept=".glb,.gltf,.obj,image/*" style="display: none;" />
+                  <button type="button" class="btn-attach" id="btnAttachPrompt" title="Attach Reference File" aria-label="Attach reference file">
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+
+                  <div class="agent-model-picker" id="agentModelPicker" title="AI provider and model">
+                    <select id="agentProviderSelect" aria-label="AI provider"></select>
+                    <input type="text" id="agentModelInput" aria-label="Model name (optional)" placeholder="model" spellcheck="false" />
+                  </div>
                 </div>
-                <button type="button" class="engine-select-pill" id="modeSwitchBtn" title="Switch Mode">
-                  <span id="activeEngineChip">3D Builder</span>
-                  <i class="fa-solid fa-chevron-down pill-arrow"></i>
-                </button>
-                <button type="button" class="btn-send-purple" id="sendBtn" title="Send" disabled aria-label="Send message">
-                  <i class="fa-solid fa-arrow-up"></i>
-                </button>
+
+                <div class="input-actions-right">
+                  <button type="button" class="engine-select-pill" id="modeSwitchBtn" title="Switch Mode">
+                    <span id="activeEngineChip">3D Builder</span>
+                    <i class="fa-solid fa-chevron-down pill-arrow"></i>
+                  </button>
+                  <button type="button" class="btn-send-purple" id="sendBtn" title="Send" disabled aria-label="Send message">
+                    <i class="fa-solid fa-arrow-up"></i>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -266,76 +268,65 @@
   </div>
 
   <!-- User Profile Modal -->
-  <div class="modal-backdrop" id="userProfileModal" style="display: none;">
-    <div class="modal-dialog user-profile-modal-dialog">
-      <div class="modal-head">
-        <div class="modal-title">
-          <span>Account Details</span>
-        </div>
-        <button class="modal-close" id="closeProfileModalBtn" aria-label="Close Profile">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+  <div class="modal-backdrop profile-modal-backdrop" id="userProfileModal" style="display: none;">
+    <div class="modal-dialog user-profile-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-head profile-modal-head">
+        <h2 class="modal-title" id="profileModalTitle">Account Details</h2>
+        <button type="button" class="modal-close profile-modal-close" id="closeProfileModalBtn" aria-label="Close">&times;</button>
       </div>
 
       <div class="modal-content-body profile-modal-body">
-        <div class="profile-hero-card">
+        <div class="profile-identity">
           <div class="profile-hero-avatar-wrap">
-            <img src="../../Assets/admin-avatar.png" alt="Admin" class="profile-hero-avatar" id="modalProfileAvatar" />
-            <span class="profile-status-indicator" title="Active Session"></span>
+            <span class="profile-initials-avatar" id="modalProfileInitials" aria-hidden="true">A</span>
+            <img src="../../Assets/admin-avatar.png" alt="" class="profile-hero-avatar" id="modalProfileAvatar" hidden />
           </div>
           <div class="profile-hero-info">
             <div class="profile-hero-name-row">
-              <h3 id="modalProfileName">Creator</h3>
-              <span class="profile-badge-role" id="modalProfileRoleBadge">Administrator</span>
+              <h3 id="modalProfileName">Admin</h3>
+              <span class="profile-badge-role" id="modalProfileRoleBadge">Admin</span>
             </div>
             <div class="profile-hero-email" id="modalProfileEmail">user@example.com</div>
-            <div class="profile-id-row">
-              <span class="profile-id-label">USER ID:</span>
-              <code class="profile-id-code" id="modalProfileId">-</code>
-              <button type="button" class="btn-copy-id" id="btnCopyUserId" title="Copy User ID">Copy</button>
-            </div>
           </div>
         </div>
 
-        <div class="profile-details-section">
-          <div class="profile-section-title">
-            <span>Profile</span>
+        <dl class="profile-fields">
+          <div class="profile-field-row">
+            <dt>Full name</dt>
+            <dd id="detailModalName">-</dd>
           </div>
-          <div class="profile-details-grid">
-            <div class="profile-detail-card">
-              <span class="detail-label">Full Name</span>
-              <span class="detail-value" id="detailModalName">-</span>
-            </div>
-            <div class="profile-detail-card">
-              <span class="detail-label">Email</span>
-              <span class="detail-value" id="detailModalEmail">-</span>
-            </div>
-            <div class="profile-detail-card">
-              <span class="detail-label">Role</span>
-              <span class="detail-value" id="detailModalRole">-</span>
-            </div>
-            <div class="profile-detail-card">
-              <span class="detail-label">Status</span>
-              <span class="detail-value status-active" id="detailModalStatus">Active</span>
-            </div>
+          <div class="profile-field-row">
+            <dt>Email</dt>
+            <dd id="detailModalEmail">-</dd>
           </div>
-        </div>
+          <div class="profile-field-row">
+            <dt>Role</dt>
+            <dd id="detailModalRole">-</dd>
+          </div>
+          <div class="profile-field-row">
+            <dt>Status</dt>
+            <dd class="profile-status-text" id="detailModalStatus"><span class="profile-status-dot"></span>Active</dd>
+          </div>
+          <div class="profile-field-row">
+            <dt>User ID</dt>
+            <dd class="profile-id-cell">
+              <code class="profile-id-code" id="modalProfileId">-</code>
+              <button type="button" class="btn-copy-id" id="btnCopyUserId" title="Copy User ID">Copy</button>
+            </dd>
+          </div>
+        </dl>
       </div>
 
       <div class="modal-footer-actions profile-footer-actions">
-        <a href="Admin.html" class="btn-footer-link" id="modalLinkAdminDashboard">
-          <span>Admin Dashboard</span>
-        </a>
+        <a href="Admin.html" class="btn-footer-link" id="modalLinkAdminDashboard">Admin Dashboard</a>
         <div class="profile-footer-right">
-          <button type="button" class="btn-cancel" id="closeProfileFooterBtn">Close</button>
-          <button type="button" class="btn-profile-logout" id="btnProfileLogout">
-            <span>Log Out</span>
-          </button>
+          <button type="button" class="btn-profile-close" id="closeProfileFooterBtn">Close</button>
+          <button type="button" class="btn-profile-logout" id="btnProfileLogout">Log out</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="AiAgent.js?v=clean"></script>
+  <script src="AiAgent.js?v=clean5"></script>
 </body>
 </html>

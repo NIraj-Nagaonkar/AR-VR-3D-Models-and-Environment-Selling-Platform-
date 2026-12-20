@@ -10,7 +10,7 @@
     <!-- Include FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Link External Stylesheet (Sky Blue & White Theme) -->
-    <link rel="stylesheet" href="Admin.css?v=skyblue7">
+    <link rel="stylesheet" href="Admin.css?v=brown4">
 </head>
 
 <body>
@@ -74,10 +74,15 @@
         <div class="container">
             <div class="section-header" style="max-width: 100%;">
                 <div style="width: 100%;">
-                    <div>
-                        <h2>3D AR/VR Models &amp; Environments</h2>
-                        <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive
-                            environment configurations.</p>
+                    <div class="section-header-top">
+                        <div>
+                            <h2>3D AR/VR Models &amp; Environments</h2>
+                            <p>Inspect spatial visualization assets, interact with digital twins, and manage immersive
+                                environment configurations.</p>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openUploadModelModal('3D Model')">
+                            Add Model
+                        </button>
                     </div>
 
                     <!-- Portfolio Filter Tabs -->
@@ -100,6 +105,31 @@
 
             <!-- Asset Grid Layout (Dynamically populated from server database) -->
             <div class="asset-grid" id="assetGridContainer"></div>
+        </div>
+    </section>
+
+    <!-- Admin-only Add Latest Work / Publish Model Section -->
+    <section id="add-work-admin" class="section-padding"
+        style="background: #F8FAFC; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
+        <div class="container">
+            <div class="add-work-card">
+                <div class="add-work-info">
+                    <div>
+                        <h3>Add Latest Work</h3>
+                        <p>Upload and publish images, videos, or interactive <strong>.glb</strong> 3D models directly to the catalog. Supports PNG, JPG, WEBP, GIF, AVIF, MP4, WEBM, MOV, M4V, and GLB (max 100 MB).</p>
+                        <div class="add-work-quick-cats">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('3D Model')">+ 3D Model</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('2D Model')">+ 2D Model</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('AR')">+ AR Asset</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('VR')">+ VR Environment</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openUploadModelModal('Environment')">+ Environment</button>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openUploadModelModal('3D Model')">
+                    Upload New Work
+                </button>
+            </div>
         </div>
     </section>
 
@@ -228,223 +258,210 @@
         </div>
     </section>
 
-    <!-- Settings & Logs Modal (Profile, Session, Security & Privacy) -->
+    <!-- Settings Modal (Warm Brown & Black Two-Column Layout) -->
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content-box settings-modal-box">
-            <div class="modal-header">
-                <h3>Administrator Account &amp; System</h3>
-                <button class="close-drawer-btn" onclick="closeModal('settingsModal')"><i
-                        class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <!-- Settings Navigation Tabs -->
-            <div class="settings-nav-tabs">
-                <button type="button" class="settings-tab-btn active" id="tabBtnProfile"
-                    onclick="switchSettingsTab('profile')">
-                    Account Profile
-                </button>
-                <button type="button" class="settings-tab-btn" id="tabBtnSession"
-                    onclick="switchSettingsTab('session')">
-                    System &amp; Session
-                </button>
-                <button type="button" class="settings-tab-btn" id="tabBtnSecurity"
-                    onclick="switchSettingsTab('security')">
-                    Security &amp; Access
-                </button>
-            </div>
-
-            <!-- Tab 1: Profile -->
-            <div class="settings-panel active" id="panelProfile">
-                <form onsubmit="saveProfile(event)">
-                    <div class="modal-body">
-                        <!-- Hero Profile Banner Card -->
-                        <div class="admin-hero-card">
-                            <div class="admin-hero-avatar-wrap">
-                                <div class="admin-hero-avatar" id="adminModalAvatar">AD</div>
-                                <span class="admin-online-dot" title="Authenticated Session"></span>
-                            </div>
-                            <div class="admin-hero-meta">
-                                <div class="admin-hero-title-row">
-                                    <h4 id="adminModalNameDisplay">Admin</h4>
-                                    <span class="admin-verified-tag">Verified Admin</span>
-                                </div>
-                                <span class="admin-hero-email" id="adminModalEmailDisplay">ather3dadmin@gmail.com</span>
-                                <div class="admin-hero-badges">
-                                    <span class="admin-badge-pill">Full RBAC Level 1</span>
-                                    <span class="admin-badge-pill">8-Hour JWT Session</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Editable Profile Details -->
-                        <div class="admin-form-section">
-                            <h5 class="form-section-title">Account Information</h5>
-                            <div class="admin-form-grid">
-                                <div class="modal-group">
-                                    <label for="profileName">Full Display Name</label>
-                                    <input type="text" id="profileName" value="Admin" required>
-                                </div>
-                                <div class="modal-group">
-                                    <label for="profileEmail">Work Email Address</label>
-                                    <input type="email" id="profileEmail" value="ather3dadmin@gmail.com" required>
-                                </div>
-                                <div class="modal-group">
-                                    <label for="profileRole">Platform Role</label>
-                                    <input type="text" id="profileRole" value="Lead Spatial Administrator" disabled>
-                                </div>
-                                <div class="modal-group">
-                                    <label for="profileOrg">Organization / Studio</label>
-                                    <input type="text" id="profileOrg" value="Aether3D Studio Systems">
-                                </div>
-                            </div>
-                        </div>
+            <div class="settings-shell">
+                <!-- Left Navigation Rail -->
+                <aside class="settings-rail">
+                    <div class="settings-rail-head">
+                        <span class="settings-rail-kicker">Aether3D</span>
+                        <h3>Settings</h3>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-danger btn-sm" onclick="logoutAdmin()">Sign Out</button>
-                        <div style="flex: 1;"></div>
-                        <button type="button" class="btn btn-outline btn-sm"
-                            onclick="closeModal('settingsModal')">Close</button>
-                        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
-                    </div>
-                </form>
-            </div>
 
-            <!-- Tab 2: Session & Logs -->
-            <div class="settings-panel" id="panelSession">
-                <div class="modal-body">
-                    <!-- Active Session Card -->
-                    <div class="session-active-card">
-                        <div class="session-status-row">
-                            <span class="session-status-badge">Active Session</span>
-                            <span class="session-id-text">ID: SES-8921-X</span>
-                        </div>
-                        <div class="session-meta-grid">
-                            <div class="session-meta-item">
-                                <span class="session-meta-label">Device &amp; OS</span>
-                                <span class="session-meta-val">Windows 11 · Desktop</span>
-                            </div>
-                            <div class="session-meta-item">
-                                <span class="session-meta-label">Browser Engine</span>
-                                <span class="session-meta-val">Chrome / WebGL 2.0</span>
-                            </div>
-                            <div class="session-meta-item">
-                                <span class="session-meta-label">Host Address</span>
-                                <span class="session-meta-val">127.0.0.1 (Localhost)</span>
-                            </div>
-                            <div class="session-meta-item">
-                                <span class="session-meta-label">Auth Token</span>
-                                <span class="session-meta-val">JWT Bearer (Valid)</span>
-                            </div>
+                    <div class="settings-rail-profile">
+                        <div class="rail-avatar" id="railAdminAvatar">AD</div>
+                        <div class="rail-profile-text">
+                            <strong id="railAdminName">Admin</strong>
+                            <span>Administrator</span>
                         </div>
                     </div>
 
-                    <!-- Session Activity Logs -->
-                    <div class="session-logs-container">
-                        <div class="session-logs-header">
-                            <h5>Recent Activity Logs</h5>
-                            <button type="button" class="clear-logs-btn" onclick="clearSessionLogs()">Clear
-                                Logs</button>
+                    <nav class="settings-nav-tabs" aria-label="Settings sections">
+                        <span class="settings-rail-indicator" id="settingsRailIndicator" aria-hidden="true"></span>
+                        <button type="button" class="settings-tab-btn active" id="tabBtnProfile"
+                            onclick="switchSettingsTab('profile')">Profile</button>
+                        <button type="button" class="settings-tab-btn" id="tabBtnSession"
+                            onclick="switchSettingsTab('session')">Session</button>
+                        <button type="button" class="settings-tab-btn" id="tabBtnSecurity"
+                            onclick="switchSettingsTab('security')">Security</button>
+                    </nav>
+
+                    <div class="settings-rail-footer">
+                        <button type="button" class="rail-signout-btn" onclick="logoutAdmin()">Sign out</button>
+                    </div>
+                </aside>
+
+                <!-- Right Content Stage -->
+                <div class="settings-stage">
+                    <div class="modal-header">
+                        <h4 id="settingsSectionTitle">Profile</h4>
+                        <button type="button" class="close-drawer-btn" onclick="closeModal('settingsModal')"
+                            aria-label="Close settings">&times;</button>
+                    </div>
+
+                    <!-- Tab 1: Profile -->
+                    <div class="settings-panel active" id="panelProfile">
+                        <form id="profileSettingsForm" onsubmit="saveProfile(event)">
+                            <div class="modal-body">
+                                <div class="admin-hero-card">
+                                    <div class="admin-hero-avatar" id="adminModalAvatar">AD</div>
+                                    <div class="admin-hero-meta">
+                                        <h4 id="adminModalNameDisplay">Admin</h4>
+                                        <span class="admin-hero-email" id="adminModalEmailDisplay"></span>
+                                    </div>
+                                </div>
+
+                                <div class="admin-form-section">
+                                    <div class="admin-form-grid">
+                                        <div class="modal-group">
+                                            <label for="profileName">Name</label>
+                                            <input type="text" id="profileName" value="Admin" required>
+                                        </div>
+                                        <div class="modal-group">
+                                            <label for="profileEmail">Email</label>
+                                            <input type="email" id="profileEmail" value="" required>
+                                        </div>
+                                        <div class="modal-group">
+                                            <label for="profileRole">Role</label>
+                                            <input type="text" id="profileRole" value="Administrator" disabled>
+                                        </div>
+                                        <div class="modal-group">
+                                            <label for="profileOrg">Organization</label>
+                                            <input type="text" id="profileOrg" value="Aether3D">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <span class="settings-dirty-status" id="profileDirtyStatus">All changes saved</span>
+                                <div style="flex: 1;"></div>
+                                <button type="button" class="btn btn-outline btn-sm"
+                                    onclick="closeModal('settingsModal')">Close</button>
+                                <button type="submit" class="btn btn-primary btn-sm" id="profileSaveBtn">Save changes</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Tab 2: Session (Live Browser Info & Real Activity) -->
+                    <div class="settings-panel" id="panelSession">
+                        <div class="modal-body">
+                            <div class="session-active-card">
+                                <div class="session-status-row">
+                                    <span class="session-status-title">Current session</span>
+                                    <span class="session-id-text" id="sessionStatusText">Signed in</span>
+                                </div>
+                                <div class="session-meta-grid">
+                                    <div class="session-meta-item">
+                                        <span class="session-meta-label">Operating system</span>
+                                        <span class="session-meta-val" id="sessionOsVal">&mdash;</span>
+                                    </div>
+                                    <div class="session-meta-item">
+                                        <span class="session-meta-label">Browser</span>
+                                        <span class="session-meta-val" id="sessionBrowserVal">&mdash;</span>
+                                    </div>
+                                    <div class="session-meta-item">
+                                        <span class="session-meta-label">Host</span>
+                                        <span class="session-meta-val" id="sessionHostVal">&mdash;</span>
+                                    </div>
+                                    <div class="session-meta-item">
+                                        <span class="session-meta-label">Token expires</span>
+                                        <span class="session-meta-val" id="sessionExpiryVal">&mdash;</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="session-logs-container">
+                                <div class="session-logs-header">
+                                    <h5>Activity in this browser</h5>
+                                    <button type="button" class="clear-logs-btn" onclick="clearSessionLogs()">Clear</button>
+                                </div>
+                                <div class="session-logs-list" id="sessionLogsList"></div>
+                            </div>
                         </div>
-                        <div class="session-logs-list" id="sessionLogsList">
-                            <div class="session-log-entry">
-                                <div class="log-entry-content">
-                                    <span class="log-entry-title">Admin Authentication Verified</span>
-                                    <span class="log-entry-desc">JWT token authorized for Lead Spatial
-                                        Administrator</span>
-                                </div>
-                                <span class="log-entry-time">Active</span>
-                            </div>
-                            <div class="session-log-entry">
-                                <div class="log-entry-content">
-                                    <span class="log-entry-title">Project Request Queue Synced</span>
-                                    <span class="log-entry-desc">Loaded incoming client model specifications</span>
-                                </div>
-                                <span class="log-entry-time">15m ago</span>
-                            </div>
-                            <div class="session-log-entry">
-                                <div class="log-entry-content">
-                                    <span class="log-entry-title">3D WebGL Canvas Initialized</span>
-                                    <span class="log-entry-desc">Three.js hardware acceleration running</span>
-                                </div>
-                                <span class="log-entry-time">1h ago</span>
-                            </div>
+                        <div class="modal-footer">
+                            <div style="flex: 1;"></div>
+                            <button type="button" class="btn btn-outline btn-sm"
+                                onclick="closeModal('settingsModal')">Close</button>
                         </div>
+                    </div>
+
+                    <!-- Tab 3: Security -->
+                    <div class="settings-panel" id="panelSecurity">
+                        <form id="securitySettingsForm" onsubmit="saveSecurityPrivacy(event)">
+                            <div class="modal-body">
+                                <div class="security-card">
+                                    <h5>Password</h5>
+                                    <div class="modal-group" style="margin-top: 10px;">
+                                        <label for="currentPassword">Current password</label>
+                                        <input type="password" id="currentPassword" placeholder="Enter current password">
+                                    </div>
+                                    <div class="admin-form-grid" style="margin-top: 12px;">
+                                        <div class="modal-group">
+                                            <label for="newPassword">New password</label>
+                                            <input type="password" id="newPassword" placeholder="At least 8 characters">
+                                            <div class="pw-strength-wrap" id="pwStrengthWrap">
+                                                <div class="pw-strength-track">
+                                                    <div class="pw-strength-bar" id="pwStrengthBar"></div>
+                                                </div>
+                                                <span class="pw-strength-label" id="pwStrengthLabel"></span>
+                                            </div>
+                                        </div>
+                                        <div class="modal-group">
+                                            <label for="confirmPassword">Confirm password</label>
+                                            <input type="password" id="confirmPassword" placeholder="Repeat password">
+                                            <span class="pw-match-hint" id="pwMatchHint"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="security-card">
+                                    <h5>Preferences</h5>
+
+                                    <div class="security-toggle-item">
+                                        <div class="toggle-text">
+                                            <strong>Two-factor authentication</strong>
+                                            <span>Require a second step when signing in</span>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="twoFactorToggle">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+
+                                    <div class="security-toggle-item">
+                                        <div class="toggle-text">
+                                            <strong>Private uploaded files</strong>
+                                            <span>Keep blueprints and models out of public routes</span>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="blueprintPrivacyToggle" checked>
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+
+                                    <div class="security-toggle-item">
+                                        <div class="toggle-text">
+                                            <strong>Idle session timeout</strong>
+                                            <span>Lock access after 30 minutes of inactivity</span>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="sessionTimeoutToggle" checked>
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <span class="settings-dirty-status" id="securityDirtyStatus">Saved locally</span>
+                                <div style="flex: 1;"></div>
+                                <button type="button" class="btn btn-outline btn-sm"
+                                    onclick="closeModal('settingsModal')">Close</button>
+                                <button type="submit" class="btn btn-primary btn-sm" id="securitySaveBtn">Save preferences</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm"
-                        onclick="closeModal('settingsModal')">Close</button>
-                    <button type="button" class="btn btn-reject btn-sm" onclick="logoutAdmin()">End Session &amp; Log Out</button>
-                </div>
-            </div>
-
-            <!-- Tab 3: Security & Privacy -->
-            <div class="settings-panel" id="panelSecurity">
-                <form onsubmit="saveSecurityPrivacy(event)">
-                    <div class="modal-body">
-                        <!-- Password Management -->
-                        <div class="security-card">
-                            <h5>Update Account Password</h5>
-                            <div class="modal-group" style="margin-top: 0.75rem;">
-                                <label for="currentPassword">Current Password</label>
-                                <input type="password" id="currentPassword" placeholder="••••••••••••">
-                            </div>
-                            <div class="detail-grid-row">
-                                <div class="modal-group">
-                                    <label for="newPassword">New Password</label>
-                                    <input type="password" id="newPassword" placeholder="Minimum 8 characters">
-                                </div>
-                                <div class="modal-group">
-                                    <label for="confirmPassword">Confirm New Password</label>
-                                    <input type="password" id="confirmPassword" placeholder="Repeat new password">
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Security & Privacy Toggles -->
-                        <div class="security-card" style="margin-top: 1rem;">
-                            <h5>Security &amp; Privacy Preferences</h5>
-
-                            <div class="security-toggle-item">
-                                <div class="toggle-text">
-                                    <strong>Two-Factor Authentication (2FA)</strong>
-                                    <span>Require secondary verification upon administrator login</span>
-                                </div>
-                                <label class="toggle-switch">
-                                    <input type="checkbox" id="twoFactorToggle">
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-
-                            <div class="security-toggle-item">
-                                <div class="toggle-text">
-                                    <strong>Client Blueprint Strict Privacy</strong>
-                                    <span>Encrypt client-uploaded files and restrict public indexation</span>
-                                </div>
-                                <label class="toggle-switch">
-                                    <input type="checkbox" id="blueprintPrivacyToggle" checked>
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-
-                            <div class="security-toggle-item">
-                                <div class="toggle-text">
-                                    <strong>Automatic Session Timeout</strong>
-                                    <span>Automatically lock console after 30 minutes of idle time</span>
-                                </div>
-                                <label class="toggle-switch">
-                                    <input type="checkbox" id="sessionTimeoutToggle" checked>
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline btn-sm"
-                            onclick="closeModal('settingsModal')">Close</button>
-                        <button type="submit" class="btn btn-primary btn-sm">Save Security &amp; Privacy</button>
-                    </div>
-                </form>
             </div>
         </div>
     </div>
@@ -626,7 +643,7 @@
     </div>
 
     <!-- Include External Script File -->
-    <script src="Admin.js?v=11"></script>
+    <script src="Admin.js?v=13"></script>
 </body>
 
 </html>

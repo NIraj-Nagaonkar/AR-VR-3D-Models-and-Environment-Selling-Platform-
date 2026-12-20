@@ -372,6 +372,45 @@ header {
     flex-wrap: wrap;
 }
 
+.add-work-card {
+    background: var(--white);
+    border: 1px dashed #93c5fd;
+    border-radius: 16px;
+    padding: 1.75rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.add-work-info {
+    display: flex;
+    align-items: flex-start;
+    flex: 1 1 420px;
+}
+
+.add-work-info h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-dark);
+}
+
+.add-work-info p {
+    margin: 0 0 0.9rem;
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    max-width: 680px;
+}
+
+.add-work-quick-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
 .asset-badge {
     position: absolute;
     top: 1rem;
@@ -2394,4 +2433,786 @@ header {
 
 .toggle-switch input:focus + .slider {
     box-shadow: 0 0 0 3px var(--accent-purple-glow);
+}
+
+/* ==========================================================================
+   Settings Modal — Clean Solid Brown & Pure Black (No Mixing / No Gradients)
+   ========================================================================== */
+#settingsModal.modal-overlay {
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+@keyframes settingsShellIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes settingsPaneSwap {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+#settingsModal .settings-modal-box {
+    max-width: 780px !important;
+    width: calc(100% - 28px) !important;
+    height: min(560px, 86vh);
+    max-height: 86vh;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    padding: 0;
+    overflow: hidden;
+    animation: settingsShellIn 0.2s ease-out;
+    color: #111827;
+}
+
+#settingsModal .settings-shell {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+}
+
+/* Left navigation rail — solid Brown */
+#settingsModal .settings-rail {
+    background: #5c3a21;
+    border-right: none;
+    padding: 20px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+}
+
+#settingsModal .settings-rail-head {
+    padding: 0 8px;
+}
+
+#settingsModal .settings-rail-kicker {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #e6d5c5;
+    margin-bottom: 2px;
+}
+
+#settingsModal .settings-rail-head h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+}
+
+#settingsModal .settings-rail-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #472c18;
+    border: none;
+}
+
+#settingsModal .rail-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #5c3a21;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+#settingsModal .rail-profile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+#settingsModal .rail-profile-text strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#settingsModal .rail-profile-text span {
+    font-size: 11px;
+    color: #e6d5c5;
+}
+
+#settingsModal .settings-nav-tabs {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    border: none;
+    padding: 0;
+    gap: 4px;
+    overflow: visible;
+}
+
+#settingsModal .settings-rail-indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 36px;
+    border-radius: 0 3px 3px 0;
+    background: #ffffff;
+    transform: translateY(0);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s ease;
+    pointer-events: none;
+    z-index: 2;
+}
+
+#settingsModal .settings-tab-btn {
+    position: relative;
+    width: 100%;
+    text-align: left;
+    justify-content: flex-start;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 9px 12px 9px 14px;
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #e6d5c5;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+#settingsModal .settings-tab-btn:hover {
+    background: #472c18;
+    color: #ffffff;
+}
+
+#settingsModal .settings-tab-btn.active {
+    background: #ffffff;
+    color: #5c3a21;
+    font-weight: 600;
+}
+
+#settingsModal .settings-tab-btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -2px;
+}
+
+#settingsModal .settings-rail-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid #472c18;
+}
+
+#settingsModal .rail-signout-btn {
+    width: 100%;
+    text-align: center;
+    background: #991b1b;
+    border: none;
+    border-radius: 7px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+}
+
+#settingsModal .rail-signout-btn:hover {
+    background: #b91c1c;
+}
+
+/* Right stage — solid White */
+#settingsModal .settings-stage {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    background: #ffffff;
+}
+
+#settingsModal .modal-header {
+    background: #ffffff;
+    color: #111827;
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+
+#settingsModal .modal-header h4 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #111827;
+}
+
+#settingsModal .close-drawer-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #6b7280;
+    font-size: 20px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+#settingsModal .close-drawer-btn:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+#settingsModal .settings-panel {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+}
+
+#settingsModal .settings-panel.active {
+    display: flex;
+    animation: settingsPaneSwap 0.18s ease-out;
+}
+
+#settingsModal .settings-panel form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+#settingsModal .settings-modal-box .modal-body {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db transparent;
+}
+
+#settingsModal .settings-modal-box .modal-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+#settingsModal .settings-modal-box .modal-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#settingsModal .settings-modal-box .modal-body::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 999px;
+}
+
+#settingsModal .settings-modal-box .modal-body::-webkit-scrollbar-thumb:hover {
+    background: #5c3a21;
+}
+
+/* Profile identity header */
+#settingsModal .admin-hero-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid #e5e7eb;
+    border-radius: 0;
+    padding: 0 0 18px;
+    margin: 0;
+    box-shadow: none;
+}
+
+#settingsModal .admin-hero-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 8px;
+    background: #5c3a21;
+    border: none;
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+#settingsModal .admin-hero-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+#settingsModal .admin-hero-meta h4 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #111827;
+    letter-spacing: -0.01em;
+}
+
+#settingsModal .admin-hero-email {
+    font-size: 13px;
+    color: #6b7280;
+}
+
+/* Clean white inputs */
+#settingsModal .admin-form-section {
+    background: none;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+}
+
+#settingsModal .admin-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 16px;
+}
+
+#settingsModal .modal-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#settingsModal .modal-group label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #374151;
+}
+
+#settingsModal .modal-group input,
+#settingsModal .modal-group select {
+    padding: 9px 11px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: #111827;
+    box-shadow: none;
+    transition: border-color 0.14s ease;
+}
+
+#settingsModal .modal-group input::placeholder {
+    color: #9ca3af;
+}
+
+#settingsModal .modal-group input:hover:not(:disabled),
+#settingsModal .modal-group select:hover:not(:disabled) {
+    border-color: #9ca3af;
+}
+
+#settingsModal .modal-group input:focus,
+#settingsModal .modal-group select:focus {
+    border-color: #5c3a21;
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(92, 58, 33, 0.18);
+    outline: none;
+}
+
+#settingsModal .modal-group input:disabled {
+    background: #f9fafb;
+    border-color: #e5e7eb;
+    color: #6b7280;
+    cursor: not-allowed;
+}
+
+/* Session panel — solid White & solid Brown accents */
+#settingsModal .session-active-card {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 14px 16px;
+}
+
+#settingsModal .session-status-row {
+    margin-bottom: 12px;
+    align-items: center;
+}
+
+#settingsModal .session-status-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+}
+
+#settingsModal .session-id-text {
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #ffffff;
+    background: #5c3a21;
+    border: none;
+    border-radius: 4px;
+    padding: 3px 8px;
+}
+
+#settingsModal .session-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+#settingsModal .session-meta-item {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 9px 11px;
+}
+
+#settingsModal .session-meta-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #6b7280;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+#settingsModal .session-meta-val {
+    font-size: 13px;
+    font-weight: 500;
+    color: #111827;
+}
+
+#settingsModal .session-logs-container {
+    margin-top: 0;
+}
+
+#settingsModal .session-logs-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+#settingsModal .session-logs-header h5,
+#settingsModal .security-card h5 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+}
+
+#settingsModal .clear-logs-btn {
+    background: transparent;
+    border: 1px solid #b45309;
+    border-radius: 6px;
+    color: #b45309;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+#settingsModal .clear-logs-btn:hover {
+    background: #b45309;
+    border-color: #b45309;
+    color: #ffffff;
+}
+
+#settingsModal .session-logs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #ffffff;
+    padding-right: 0;
+}
+
+#settingsModal .session-log-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #f3f4f6;
+    border-radius: 0;
+    padding: 10px 13px;
+    transition: background-color 0.14s ease;
+}
+
+#settingsModal .session-log-entry:last-child {
+    border-bottom: none;
+}
+
+#settingsModal .session-log-entry:hover {
+    background: #f9fafb;
+}
+
+#settingsModal .log-entry-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: #111827;
+}
+
+#settingsModal .log-entry-desc {
+    font-size: 11.5px;
+    color: #6b7280;
+}
+
+#settingsModal .log-entry-time {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #6b7280;
+    white-space: nowrap;
+}
+
+#settingsModal .session-empty-msg {
+    padding: 20px 14px;
+    text-align: center;
+    font-size: 12.5px;
+    color: #6b7280;
+}
+
+/* Security panel */
+#settingsModal .security-card {
+    background: none;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+}
+
+#settingsModal .security-card + .security-card {
+    border-top: 1px solid #e5e7eb;
+    padding-top: 18px;
+}
+
+#settingsModal .pw-strength-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 16px;
+}
+
+#settingsModal .pw-strength-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+}
+
+#settingsModal .pw-strength-bar {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: #5c3a21;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+#settingsModal .pw-strength-label,
+#settingsModal .pw-match-hint {
+    font-size: 11px;
+    color: #6b7280;
+    min-height: 14px;
+}
+
+#settingsModal .pw-match-hint.ok {
+    color: #166534;
+}
+
+#settingsModal .pw-match-hint.err {
+    color: #991b1b;
+}
+
+#settingsModal .security-toggle-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+#settingsModal .security-toggle-item:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+#settingsModal .toggle-text strong {
+    font-size: 13px;
+    font-weight: 500;
+    color: #111827;
+}
+
+#settingsModal .toggle-text span {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+#settingsModal .toggle-switch {
+    width: 40px;
+    height: 22px;
+}
+
+#settingsModal .slider {
+    background-color: #d1d5db;
+    border: 1px solid #cbd5e1;
+}
+
+#settingsModal .slider:before {
+    height: 16px;
+    width: 16px;
+    left: 2px;
+    bottom: 2px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+#settingsModal .toggle-switch input:checked + .slider {
+    background-color: #5c3a21;
+    border-color: #5c3a21;
+}
+
+#settingsModal .toggle-switch input:checked + .slider:before {
+    transform: translateX(18px);
+    background-color: #ffffff;
+}
+
+#settingsModal .toggle-switch input:focus + .slider {
+    box-shadow: 0 0 0 2px rgba(92, 58, 33, 0.25);
+}
+
+/* Footer — solid White */
+#settingsModal .modal-footer {
+    background: #ffffff;
+    border-top: 1px solid #e5e7eb;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+#settingsModal .settings-dirty-status {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+#settingsModal .settings-dirty-status.is-dirty {
+    color: #5c3a21;
+    font-weight: 500;
+}
+
+#settingsModal .modal-footer .btn {
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 14px;
+    box-shadow: none;
+    transform: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#settingsModal .modal-footer .btn-outline {
+    background: #27272a;
+    border: 1px solid #52525b;
+    color: #f4f4f5;
+}
+
+#settingsModal .modal-footer .btn-outline:hover {
+    background: #3f3f46;
+    border-color: #71717a;
+    color: #ffffff;
+}
+
+#settingsModal .modal-footer .btn-primary {
+    background: #166534;
+    border: 1px solid #166534;
+    color: #ffffff;
+}
+
+#settingsModal .modal-footer .btn-primary.is-dirty,
+#settingsModal .modal-footer .btn-primary:hover {
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
+}
+
+#settingsModal .modal-footer .btn-primary.is-dirty:hover {
+    background: #16a34a;
+    border-color: #16a34a;
+}
+
+/* Responsive mobile layout */
+@media (max-width: 680px) {
+    #settingsModal .settings-modal-box {
+        height: 90vh;
+        max-height: 90vh;
+    }
+    #settingsModal .settings-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    #settingsModal .settings-rail {
+        border-right: none;
+        border-bottom: 1px solid #472c18;
+        padding: 14px 14px 10px;
+        gap: 10px;
+    }
+    #settingsModal .settings-rail-profile,
+    #settingsModal .settings-rail-footer,
+    #settingsModal .settings-rail-indicator {
+        display: none;
+    }
+    #settingsModal .settings-nav-tabs {
+        flex-direction: row;
+        gap: 6px;
+    }
+    #settingsModal .settings-tab-btn {
+        width: auto;
+        padding: 7px 12px;
+        text-align: center;
+    }
+    #settingsModal .admin-form-grid,
+    #settingsModal .session-meta-grid {
+        grid-template-columns: 1fr;
+    }
 }

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Workshop · Needle Engine player
+  Shows a scene exported from Unity with Needle Engine (animations, Animator, Timeline, particles,
+  lightmaps, skybox, Shader Graph materials) and offers AR / VR / iPhone Quick Look buttons.
+  Opened by workshop.js inside an iframe:   needle.html#src=<ticket URL of the .glb>
+  Served by the backend with its own Content-Security-Policy (Needle needs WebAssembly + workers).
+-->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Aether3D Workshop · Needle scene</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    needle-engine { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 10; }
+    needle-button { --needle-button-background: #0284c7; }
+    .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #334155; padding: 24px; font-size: 15px; z-index: 5; pointer-events: none; }
+    .msg.error { color: #b91c1c; pointer-events: auto; }
+  </style>
+  <!-- Needle Engine (stable 5.x) — self-contained bundle, includes its own Three.js -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@needle-tools/engine@5.1.16/dist/needle-engine.min.js"></script>
+</head>
+
+<body>
+  <div class="msg" id="msg">Loading scene…</div>
+  <needle-engine id="scene" camera-controls="true" loading-style="light"></needle-engine>
+  <div class="bar">
+    <needle-button ar></needle-button>
+    <needle-button vr></needle-button>
+    <needle-button quicklook></needle-button>
+  </div>
+
+  <script type="module">
+    const msg = document.getElementById('msg');
+    const scene = document.getElementById('scene');
+    const tell = (type, extra = {}) => { try { parent.postMessage({ source: 'ws-needle', type, ...extra }, location.origin); } catch { /* not in a frame */ } };
+
+    // The scene URL comes in the hash so it never reaches server logs as a query string
+    const params = new URLSearchParams(location.hash.slice(1));
+    const src = params.get('src');
+    if (!src || !src.startsWith('/api/workshop/')) {
+      msg.textContent = 'No scene to show.';
+      msg.classList.add('error');
+      tell('error', { message: 'missing src' });
+    } else {
+      scene.addEventListener('loadfinished', () => { msg.remove(); tell('loaded'); });
+      scene.addEventListener('progress', (e) => {
+        const p = e.detail?.totalProgress01 ?? e.detail?.progress;
+        if (typeof p === 'number') msg.textContent = `Loading scene… ${Math.round(p * 100)}%`;
+      });
+      window.addEventListener('error', (e) => {
+        if (msg.isConnected) { msg.textContent = `This scene could not be loaded (${e.message || 'error'}).`; msg.classList.add('error'); }
+        tell('error', { message: String(e.message || 'error') });
+      });
+      // Fallback: some scenes finish without the event in older engine versions
+      setTimeout(() => { if (msg.isConnected && scene.context?.scene?.children?.length) { msg.remove(); tell('loaded'); } }, 15000);
+      scene.setAttribute('src', src);
+    }
+  </script>
+</body>
+
+</html>

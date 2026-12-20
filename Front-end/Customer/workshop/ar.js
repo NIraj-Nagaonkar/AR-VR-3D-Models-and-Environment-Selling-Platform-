@@ -70,7 +70,7 @@ export async function openARDialog({ dialog, exportModel, title, shareUrl, scale
   if (liveAR) {
     const live = el('button', 'btn btn-primary ws-ar-live');
     live.type = 'button';
-    live.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Live AR with animation &amp; effects';
+    live.textContent = 'Live AR with animation & effects';
     live.addEventListener('click', () => { dialog.close(); liveAR(); });
     preview.prepend(live);
   }
@@ -85,7 +85,7 @@ export async function openARDialog({ dialog, exportModel, title, shareUrl, scale
   qrPanel.querySelector('strong').textContent = title;
   if (problem) {
     const warn = el('div', 'ws-ar-warn');
-    warn.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span></span>
+    warn.innerHTML = `<span></span>
       <div class="ws-ar-warn-help">Run <code>cloudflared tunnel --url http://localhost:5000</code>
       (or <code>ngrok http 5000</code>) and open the <strong>https://</strong> link it prints, then scan again.</div>`;
     warn.querySelector('span').textContent = problem;
@@ -120,7 +120,7 @@ export async function openARDialog({ dialog, exportModel, title, shareUrl, scale
 
   const arBtn = el('button', 'btn btn-primary ws-ar-launch');
   arBtn.slot = 'ar-button';
-  arBtn.innerHTML = '<i class="fa-solid fa-cube"></i> Place it in my room';
+  arBtn.textContent = 'Place it in my room';
   mv.append(arBtn);
 
   const cleanup = () => { URL.revokeObjectURL(url); dialog.removeEventListener('close', cleanup); };

@@ -204,13 +204,7 @@ function loadAdminProfileData() {
         const adminEmail = user.email || '';
 
         // Compute initials (e.g. "Admin" -> "AD", "Niraj Nagaonkar" -> "NN")
-        let initials = 'AD';
-        if (adminName) {
-            const parts = adminName.trim().split(/\s+/);
-            initials = parts.length > 1
-                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-                : (adminName.length > 1 ? adminName.substring(0, 2).toUpperCase() : adminName[0].toUpperCase());
-        }
+        const initials = computeInitials(adminName);
 
         // Top nav header pill
         const navAvatar = document.getElementById('navAdminAvatar');
@@ -218,34 +212,328 @@ function loadAdminProfileData() {
         if (navAvatar) navAvatar.textContent = initials;
         if (navName) navName.textContent = adminName;
 
-        // Modal hero card
-        const modalAvatar = document.getElementById('adminModalAvatar');
-        const modalNameDisplay = document.getElementById('adminModalNameDisplay');
-        const modalEmailDisplay = document.getElementById('adminModalEmailDisplay');
-        if (modalAvatar) modalAvatar.textContent = initials;
-        if (modalNameDisplay) modalNameDisplay.textContent = adminName;
-        if (modalEmailDisplay) modalEmailDisplay.textContent = adminEmail;
+        // Modal profile & left rail preview
+        updateProfilePreview(adminName, adminEmail);
 
         // Form inputs
+        const prefs = getAdminPrefs();
         const profileNameInput = document.getElementById('profileName');
         const profileEmailInput = document.getElementById('profileEmail');
+        const profileOrgInput = document.getElementById('profileOrg');
         if (profileNameInput && !profileNameInput.matches(':focus')) {
             profileNameInput.value = adminName;
         }
         if (profileEmailInput && !profileEmailInput.matches(':focus')) {
             profileEmailInput.value = adminEmail;
         }
+        if (profileOrgInput && !profileOrgInput.matches(':focus') && prefs.org) {
+            profileOrgInput.value = prefs.org;
+        }
+
+        // Security toggle preferences
+        const tf = document.getElementById('twoFactorToggle');
+        const bp = document.getElementById('blueprintPrivacyToggle');
+        const st = document.getElementById('sessionTimeoutToggle');
+        if (tf && typeof prefs.twoFactor === 'boolean') tf.checked = prefs.twoFactor;
+        if (bp && typeof prefs.blueprintPrivacy === 'boolean') bp.checked = prefs.blueprintPrivacy;
+        if (st && typeof prefs.sessionTimeout === 'boolean') st.checked = prefs.sessionTimeout;
     } catch (e) {
         console.warn('Could not load admin profile data', e);
     }
 }
 
+const ADMIN_PREFS_KEY = 'ather_admin_prefs';
+const ADMIN_ACTIVITY_KEY = 'ather_admin_activity';
+const SETTINGS_TITLES = { profile: 'Profile', session: 'Session', security: 'Security' };
+let settingsUiBound = false;
+let profileBaseline = '';
+let securityBaseline = '';
+
+function computeInitials(name) {
+    const clean = (name || 'Admin').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return clean.length > 1 ? clean.slice(0, 2).toUpperCase() : clean[0].toUpperCase();
+}
+
+function updateProfilePreview(name, email) {
+    const displayName = (name || '').trim() || 'Admin';
+    const initials = computeInitials(displayName);
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    set('adminModalAvatar', initials);
+    set('adminModalNameDisplay', displayName);
+    set('adminModalEmailDisplay', (email || '').trim());
+    set('railAdminAvatar', initials);
+    set('railAdminName', displayName);
+}
+
+function getAdminPrefs() {
+    try { return JSON.parse(localStorage.getItem(ADMIN_PREFS_KEY) || '{}') || {}; }
+    catch { return {}; }
+}
+
+function saveAdminPrefs(patch) {
+    const next = { ...getAdminPrefs(), ...patch };
+    localStorage.setItem(ADMIN_PREFS_KEY, JSON.stringify(next));
+}
+
+function readAdminActivity() {
+    try { return JSON.parse(localStorage.getItem(ADMIN_ACTIVITY_KEY) || '[]') || []; }
+    catch { return []; }
+}
+
+function recordAdminActivity(title, desc = '') {
+    const items = readAdminActivity();
+    items.unshift({ title, desc, at: new Date().toISOString() });
+    localStorage.setItem(ADMIN_ACTIVITY_KEY, JSON.stringify(items.slice(0, 12)));
+    renderAdminActivity();
+}
+
+function formatActivityTime(iso) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return new Date(iso).toLocaleDateString();
+}
+
+function renderAdminActivity() {
+    const list = document.getElementById('sessionLogsList');
+    if (!list) return;
+    const items = readAdminActivity();
+    list.replaceChildren();
+    if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'session-empty-msg';
+        empty.textContent = 'No activity recorded yet.';
+        list.appendChild(empty);
+        return;
+    }
+    items.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'session-log-entry';
+        const content = document.createElement('div');
+        content.className = 'log-entry-content';
+        const t = document.createElement('span');
+        t.className = 'log-entry-title';
+        t.textContent = item.title;
+        content.appendChild(t);
+        if (item.desc) {
+            const d = document.createElement('span');
+            d.className = 'log-entry-desc';
+            d.textContent = item.desc;
+            content.appendChild(d);
+        }
+        const time = document.createElement('span');
+        time.className = 'log-entry-time';
+        time.textContent = formatActivityTime(item.at);
+        row.append(content, time);
+        list.appendChild(row);
+    });
+}
+
+function detectOS() {
+    const ua = navigator.userAgent || '';
+    if (/Windows NT 10/i.test(ua)) return 'Windows';
+    if (/Mac OS X/i.test(ua)) return 'macOS';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+    if (/Linux/i.test(ua)) return 'Linux';
+    return navigator.platform || 'Unknown';
+}
+
+function detectBrowser() {
+    const ua = navigator.userAgent || '';
+    if (/Edg\//i.test(ua)) return 'Microsoft Edge';
+    if (/OPR\//i.test(ua)) return 'Opera';
+    if (/Firefox\//i.test(ua)) return 'Firefox';
+    if (/Chrome\//i.test(ua)) return 'Chrome';
+    if (/Safari\//i.test(ua)) return 'Safari';
+    return 'Browser';
+}
+
+function populateRealSessionInfo() {
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    set('sessionOsVal', detectOS());
+    set('sessionBrowserVal', detectBrowser());
+    set('sessionHostVal', location.host || 'localhost');
+
+    let expiryText = 'Active session';
+    let statusText = 'Signed in';
+    try {
+        const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
+        const token = session.token || '';
+        const parts = token.split('.');
+        if (parts.length === 3) {
+            const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+            if (payload.exp) {
+                const expDate = new Date(payload.exp * 1000);
+                if (expDate.getTime() < Date.now()) {
+                    expiryText = 'Expired';
+                    statusText = 'Expired';
+                } else {
+                    expiryText = expDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                }
+            }
+        }
+    } catch { /* keep fallback */ }
+    set('sessionExpiryVal', expiryText);
+    set('sessionStatusText', statusText);
+    renderAdminActivity();
+}
+
+function getProfileSnapshot() {
+    return JSON.stringify([
+        document.getElementById('profileName')?.value || '',
+        document.getElementById('profileEmail')?.value || '',
+        document.getElementById('profileOrg')?.value || '',
+    ]);
+}
+
+function getSecuritySnapshot() {
+    return JSON.stringify([
+        !!document.getElementById('twoFactorToggle')?.checked,
+        !!document.getElementById('blueprintPrivacyToggle')?.checked,
+        !!document.getElementById('sessionTimeoutToggle')?.checked,
+        document.getElementById('newPassword')?.value || '',
+        document.getElementById('confirmPassword')?.value || '',
+    ]);
+}
+
+function syncProfileDirty() {
+    const dirty = getProfileSnapshot() !== profileBaseline;
+    const status = document.getElementById('profileDirtyStatus');
+    const btn = document.getElementById('profileSaveBtn');
+    if (status) {
+        status.textContent = dirty ? 'Unsaved changes' : 'All changes saved';
+        status.classList.toggle('is-dirty', dirty);
+    }
+    if (btn) btn.classList.toggle('is-dirty', dirty);
+}
+
+function syncSecurityDirty() {
+    const dirty = getSecuritySnapshot() !== securityBaseline;
+    const status = document.getElementById('securityDirtyStatus');
+    const btn = document.getElementById('securitySaveBtn');
+    if (status) {
+        status.textContent = dirty ? 'Unsaved changes' : 'Saved locally';
+        status.classList.toggle('is-dirty', dirty);
+    }
+    if (btn) btn.classList.toggle('is-dirty', dirty);
+}
+
+function updatePasswordStrength() {
+    const pw = document.getElementById('newPassword')?.value || '';
+    const confirmPw = document.getElementById('confirmPassword')?.value || '';
+    const bar = document.getElementById('pwStrengthBar');
+    const label = document.getElementById('pwStrengthLabel');
+    const hint = document.getElementById('pwMatchHint');
+
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+    if (/\d/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+    if (bar && label) {
+        const levels = [
+            { w: '0%', c: '#262626', t: '' },
+            { w: '25%', c: '#5c3a21', t: 'Weak' },
+            { w: '50%', c: '#5c3a21', t: 'Fair' },
+            { w: '75%', c: '#7a4e2d', t: 'Good' },
+            { w: '100%', c: '#96643f', t: 'Strong' },
+        ];
+        const lv = pw ? levels[Math.max(1, score)] : levels[0];
+        bar.style.width = lv.w;
+        bar.style.backgroundColor = lv.c;
+        label.textContent = lv.t;
+    }
+
+    if (hint) {
+        if (!confirmPw) {
+            hint.textContent = '';
+            hint.className = 'pw-match-hint';
+        } else if (pw === confirmPw) {
+            hint.textContent = 'Passwords match';
+            hint.className = 'pw-match-hint ok';
+        } else {
+            hint.textContent = 'Passwords do not match';
+            hint.className = 'pw-match-hint err';
+        }
+    }
+}
+
+function updateSettingsRailIndicator() {
+    const indicator = document.getElementById('settingsRailIndicator');
+    const active = document.querySelector('#settingsModal .settings-tab-btn.active');
+    if (!indicator || !active) return;
+    indicator.style.transform = `translateY(${active.offsetTop}px)`;
+    indicator.style.height = `${active.offsetHeight}px`;
+}
+
+function bindSettingsDynamicUI() {
+    if (settingsUiBound) return;
+    settingsUiBound = true;
+
+    ['profileName', 'profileEmail', 'profileOrg'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', () => {
+            updateProfilePreview(
+                document.getElementById('profileName')?.value,
+                document.getElementById('profileEmail')?.value
+            );
+            syncProfileDirty();
+        });
+    });
+
+    ['twoFactorToggle', 'blueprintPrivacyToggle', 'sessionTimeoutToggle'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', syncSecurityDirty);
+    });
+
+    ['newPassword', 'confirmPassword'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', () => {
+            updatePasswordStrength();
+            syncSecurityDirty();
+        });
+    });
+
+    const tabs = ['profile', 'session', 'security'];
+    const nav = document.querySelector('#settingsModal .settings-nav-tabs');
+    nav?.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const activeBtn = document.querySelector('#settingsModal .settings-tab-btn.active');
+        const idx = tabs.findIndex((t) => activeBtn?.id === `tabBtn${t[0].toUpperCase()}${t.slice(1)}`);
+        if (idx < 0) return;
+        e.preventDefault();
+        const nextIdx = (idx + (e.key === 'ArrowDown' ? 1 : tabs.length - 1)) % tabs.length;
+        switchSettingsTab(tabs[nextIdx]);
+        document.getElementById(`tabBtn${tabs[nextIdx][0].toUpperCase()}${tabs[nextIdx].slice(1)}`)?.focus();
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const modal = document.getElementById('settingsModal');
+            if (modal && modal.style.display === 'flex') closeModal('settingsModal');
+        }
+    });
+    window.addEventListener('resize', updateSettingsRailIndicator);
+}
+
 function openSettingsModal(tabKey = 'profile') {
     closeMenuDropdown();
+    bindSettingsDynamicUI();
     loadAdminProfileData();
-    switchSettingsTab(tabKey);
+    populateRealSessionInfo();
     const modal = document.getElementById('settingsModal');
     if (modal) modal.style.display = 'flex';
+    switchSettingsTab(tabKey);
+    profileBaseline = getProfileSnapshot();
+    securityBaseline = getSecuritySnapshot();
+    syncProfileDirty();
+    syncSecurityDirty();
+    updatePasswordStrength();
+    requestAnimationFrame(updateSettingsRailIndicator);
 }
 
 function switchSettingsTab(tabKey) {
@@ -257,22 +545,32 @@ function switchSettingsTab(tabKey) {
         if (btn) btn.classList.toggle('active', t === tabKey);
         if (panel) panel.classList.toggle('active', t === tabKey);
     });
+    const title = document.getElementById('settingsSectionTitle');
+    if (title) title.textContent = SETTINGS_TITLES[tabKey] || 'Settings';
+    if (tabKey === 'session') populateRealSessionInfo();
+    requestAnimationFrame(updateSettingsRailIndicator);
 }
 
 function saveProfile(event) {
     event.preventDefault();
     try {
         const newName = document.getElementById('profileName')?.value.trim();
+        const newEmail = document.getElementById('profileEmail')?.value.trim();
+        const newOrg = document.getElementById('profileOrg')?.value.trim();
         if (newName) {
             const session = JSON.parse(localStorage.getItem('ather_session') || '{}');
             if (session.user) {
                 session.user.name = newName;
+                if (newEmail) session.user.email = newEmail;
                 localStorage.setItem('ather_session', JSON.stringify(session));
             }
         }
+        saveAdminPrefs({ org: newOrg || 'Aether3D' });
+        recordAdminActivity('Updated profile', newName ? `Display name: ${newName}` : '');
         loadAdminProfileData();
-        showAdminToast('Admin profile updated successfully!', 'success');
-        closeModal('settingsModal');
+        profileBaseline = getProfileSnapshot();
+        syncProfileDirty();
+        showAdminToast('Profile saved.', 'success');
     } catch (e) {
         showAdminToast('Failed to save profile changes.', 'error');
     }
@@ -280,19 +578,35 @@ function saveProfile(event) {
 
 function saveSecurityPrivacy(event) {
     event.preventDefault();
-    showAdminToast('Security and privacy preferences updated successfully!', 'success');
-    closeModal('settingsModal');
+    const newPw = document.getElementById('newPassword')?.value || '';
+    const confirmPw = document.getElementById('confirmPassword')?.value || '';
+    if (newPw && newPw !== confirmPw) {
+        showAdminToast('Passwords do not match.', 'error');
+        return;
+    }
+    if (newPw && newPw.length < 8) {
+        showAdminToast('New password must be at least 8 characters.', 'error');
+        return;
+    }
+    saveAdminPrefs({
+        twoFactor: !!document.getElementById('twoFactorToggle')?.checked,
+        blueprintPrivacy: !!document.getElementById('blueprintPrivacyToggle')?.checked,
+        sessionTimeout: !!document.getElementById('sessionTimeoutToggle')?.checked,
+    });
+    const pwChanged = Boolean(newPw);
+    if (document.getElementById('currentPassword')) document.getElementById('currentPassword').value = '';
+    if (document.getElementById('newPassword')) document.getElementById('newPassword').value = '';
+    if (document.getElementById('confirmPassword')) document.getElementById('confirmPassword').value = '';
+    updatePasswordStrength();
+    securityBaseline = getSecuritySnapshot();
+    syncSecurityDirty();
+    recordAdminActivity('Updated security preferences', pwChanged ? 'Password form submitted locally' : 'Toggles saved');
+    showAdminToast('Security preferences saved.', 'success');
 }
 
 function clearSessionLogs() {
-    const list = document.getElementById('sessionLogsList');
-    if (list) {
-        list.innerHTML = `
-            <div style="padding: 1rem; color: #64748B; font-size: 0.88rem; text-align: center;">
-                <i class="fa-solid fa-check"></i> Session activity logs cleared.
-            </div>
-        `;
-    }
+    localStorage.removeItem(ADMIN_ACTIVITY_KEY);
+    renderAdminActivity();
 }
 
 function logoutAdmin() {

@@ -4,12 +4,22 @@ let pool = null;
 let mysqlConnected = false;
 let expiryTimer = null;
 
+function isLoopbackHost(host) {
+  const h = String(host || "").trim().toLowerCase();
+  return h === "127.0.0.1" || h === "localhost" || h === "::1";
+}
+
 function getMySQLConfig(withDatabase = true) {
+  const host = process.env.MYSQL_HOST || "127.0.0.1";
   const cfg = {
-    host: process.env.MYSQL_HOST || "127.0.0.1",
+    host,
     port: parseInt(process.env.MYSQL_PORT, 10) || 3306,
     user: process.env.MYSQL_USER || "root",
     password: process.env.MYSQL_PASSWORD || "",
+    // MySQL 8 caching_sha2_password requires TLS or public key retrieval.
+    // Enable automatically only for loopback hosts so remote connections stay protected.
+    allowPublicKeyRetrieval:
+      isLoopbackHost(host) || process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === "true",
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,

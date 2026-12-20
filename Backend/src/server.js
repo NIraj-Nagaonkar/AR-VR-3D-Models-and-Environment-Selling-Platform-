@@ -69,7 +69,7 @@ app.use(helmet({
         "https:"
       ],
       objectSrc:   ["'none'"],
-      frameSrc:    ["'none'"],
+      frameSrc:    ["'self'"],   // Workshop shows Needle Engine scenes in a same-site iframe
       workerSrc:   ["'self'", "blob:"],
       scriptSrcAttr: ["'unsafe-inline'"], // allow onclick="..." event attributes
     },
@@ -141,6 +141,15 @@ app.use("/api/workshop", workshopRoutes);
 // ── Static files ──────────────────────────────────────────────────────────────
 const frontendDir = path.join(__dirname, "..", "..", "Front-end");
 const assetsDir   = path.join(__dirname, "..", "..", "Assets");
+
+// Workshop Needle Engine player: needs WebAssembly + workers, so it gets its own (looser) CSP.
+// Everything else keeps the strict policy above.
+app.get(["/Customer/workshop/needle.html", "/Front-end/Customer/workshop/needle.html"], (req, res) => {
+  res.setHeader("Content-Security-Policy", require("./Modules/Workshop/needle").NEEDLE_CSP);
+  res.setHeader("Permissions-Policy", "xr-spatial-tracking=(self), camera=(self), gyroscope=(self), accelerometer=(self)");
+  res.setHeader("Cache-Control", "no-cache");
+  res.sendFile(path.join(frontendDir, "Customer", "workshop", "needle.html"));
+});
 
 app.use(express.static(frontendDir));
 app.use("/Front-end", express.static(frontendDir));

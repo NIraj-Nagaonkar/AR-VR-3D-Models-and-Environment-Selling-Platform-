@@ -5,23 +5,28 @@ const router = express.Router();
 const { authenticate, requireRole } = require("../../middleware/authenticate");
 const c = require("./workshop.controller");
 
-const MAX_GLB_MB = Number(process.env.WORKSHOP_MAX_GLB_MB) || 80;
+const MAX_UPLOAD_MB = Number(process.env.WORKSHOP_MAX_UPLOAD_MB) || 200;
+const ALLOWED = new Set([".glb", ".fbx", ".unitypackage", ".zip"]);
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_GLB_MB * 1024 * 1024 },
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    // Browsers report .glb as model/gltf-binary or application/octet-stream; the real check
-    // is the "glTF" magic bytes in the controller.
-    if (path.extname(file.originalname).toLowerCase() === ".glb") return cb(null, true);
-    const err = new Error("Only binary glTF (.glb) files can be uploaded to the Workshop.");
+    // The real check is done on the file's bytes in the converter (glTF / FBX / gzip headers)
+    if (ALLOWED.has(path.extname(file.originalname).toLowerCase())) return cb(null, true);
+    const err = new Error("Upload a .glb, .fbx, .unitypackage or a Needle Engine build .zip.");
     err.status = 400;
     err.code = "VALIDATION_FAILED";
     cb(err);
   },
 });
 
-// Every Workshop route needs a logged-in user
+// Needle Engine content is fetched by <needle-engine> / an iframe, which can't send the login header.
+// These two routes check a short-lived view ticket instead (issued by /:id/view-ticket below).
+router.get("/:id/t/:ticket/model.glb", c.streamTicketFile);
+router.get("/:id/t/:ticket/build/*", c.serveBuild);
+
+// Every other Workshop route needs a logged-in user
 router.use(authenticate);
 
 // Admin-only helpers (declared before /:id so they are not captured by it)
@@ -29,15 +34,17 @@ router.get("/admin/artifacts", requireRole("admin"), c.listAgentArtifacts);
 router.post("/from-artifact/:artifactId", requireRole("admin"), c.importFromArtifact);
 router.delete("/configs/:configId", c.deleteConfig);
 
-// Models
+// Models (strictly scoped per user account — every user manages only their own models)
 router.get("/", c.listModels);
-router.post("/", requireRole("admin"), upload.single("file"), c.createModel);
+router.post("/", upload.single("file"), c.createModel);
 router.get("/:id", c.getModel);
 router.get("/:id/file", c.streamModelFile);
-router.put("/:id", requireRole("admin"), c.updateModel);
-router.delete("/:id", requireRole("admin"), c.deleteModel);
+router.get("/:id/view-ticket", c.getViewTicket);
+router.put("/:id", c.updateModel);
+router.put("/:id/file", upload.single("file"), c.replaceModelFile);
+router.delete("/:id", c.deleteModel);
 
-// Client configurations
+// Saved configurations (strictly scoped to the owning user)
 router.get("/:id/configs", c.listConfigs);
 router.post("/:id/configs", c.saveConfig);
 

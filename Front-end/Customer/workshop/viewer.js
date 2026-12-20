@@ -15,7 +15,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { WindSnowEffect } from './effects.js?v=4';
+import { EffectsManager } from './effects.js?v=7';
 
 export const FINISHES = {
   matte: { roughness: 0.92, metalness: 0.0, envMapIntensity: 0.35, label: 'Matte' },
@@ -124,12 +124,23 @@ export class WorkshopViewer {
   }
 
   /** Remove the current model and show a new one. */
-  setModel(object, animations = [], config = {}) {
+  setModel(source, animations = [], config = {}) {
     this.clear();
     this.config = config || {};
     this.unitScale = UNIT_TO_M[this.config.units] || 1;
+
+    // Admin "Setup" fixes (rotation / scale) go on a wrapper so the file itself is untouched
+    const object = new THREE.Group();
+    object.name = '_ModelRoot';
+    object.add(source);
+    const t = this.config.transform || {};
+    if (Array.isArray(t.rotation)) {
+      object.rotation.set(...t.rotation.map((d) => THREE.MathUtils.degToRad(Number(d) || 0)), 'XYZ');
+    }
+    object.scale.setScalar(Number(t.scale) > 0 ? Number(t.scale) : 1);
     this.model = object;
     this.stage.add(object);
+    this.setSceneOptions(this.config.scene || {});
 
     // Sit the model on the ground, centred on the origin
     object.updateMatrixWorld(true);
@@ -148,8 +159,8 @@ export class WorkshopViewer {
 
     this._buildParts();
 
-    // Live effects a .glb cannot carry (e.g. Unity particle wind/snow), rebuilt from marker objects
-    this.effect = WindSnowEffect.detect(object) ? new WindSnowEffect(this) : null;
+    // Live effects a .glb cannot carry (Unity particles/scripts): from config + FX_/wind markers
+    this.effects = new EffectsManager(this, this.config.effects);
 
     // Animations
     this.clips = animations;
@@ -175,8 +186,8 @@ export class WorkshopViewer {
       });
     }
     this.mixer?.stopAllAction();
-    this.effect?.dispose();
-    this.effect = null;
+    this.effects?.dispose();
+    this.effects = null;
     this.model = null;
     this.mixer = null;
     this.action = null;
@@ -407,9 +418,30 @@ export class WorkshopViewer {
       iso: [1, 0.65, 1.2], front: [0, 0.15, 1], back: [0, 0.15, -1],
       left: [-1, 0.15, 0], right: [1, 0.15, 0], top: [0, 1, 0.001],
     };
-    const d = new THREE.Vector3(...(Array.isArray(name) ? name : dirs[name] || dirs.iso)).normalize();
+    // "iso" (the home button) uses the admin's saved start view when there is one
+    const cam = this.config?.camera;
+    const useStart = name === 'iso' && Array.isArray(cam?.dir);
+    const d = new THREE.Vector3(...(Array.isArray(name) ? name : useStart ? cam.dir : dirs[name] || dirs.iso)).normalize();
     const ex = this.explodeTween ? this.explodeTween.to : this.explode;
-    this._flyTo(this.center, d, this.radius * (1 + 0.6 * ex), animate);
+    const zoom = useStart ? (Number(cam.zoom) || 1) : 1;
+    this._flyTo(this.center, d, this.radius * zoom * (1 + 0.6 * ex), animate);
+  }
+
+  /** Current camera as a saveable start view: direction from the centre + zoom (1 = fit). */
+  getCameraSetup() {
+    const off = this.camera.position.clone().sub(this.center);
+    const fov = (this.camera.fov * Math.PI) / 180;
+    const fitDist = (this.radius / Math.sin(fov / 2)) * 1.15;
+    const r = (v) => Math.round(v * 1000) / 1000;
+    const dir = off.clone().normalize();
+    return { dir: [r(dir.x), r(dir.y), r(dir.z)], zoom: r(Math.max(0.1, Math.min(10, off.length() / fitDist))) };
+  }
+
+  /** Brightness and ground shadow (background colour is handled by the page). */
+  setSceneOptions({ exposure = 1, ground = true } = {}) {
+    this.renderer.toneMappingExposure = Number(exposure) || 1;
+    this.groundEnabled = ground !== false;
+    if (this.ground && !this.renderer.xr.isPresenting) this.ground.visible = this.groundEnabled;
   }
 
   focusPart(part) {
@@ -578,10 +610,14 @@ export class WorkshopViewer {
   }
 
   setState(s = {}) {
+    // The server stores "." and "$" in names as "_" (MongoDB keys), so match both spellings
+    const alt = (k) => k.replace(/[.$]/g, '_');
+    const pick = (map, k) => (map ? map[k] ?? map[alt(k)] : undefined);
+    const hidden = new Set(s.hidden || []);
     this.parts.forEach((p) => {
-      p.color = s.colors?.[p.key] || null;
-      p.finish = s.finishes?.[p.key] || null;
-      p.hidden = (s.hidden || []).includes(p.key);
+      p.color = pick(s.colors, p.key) || null;
+      p.finish = pick(s.finishes, p.key) || null;
+      p.hidden = hidden.has(p.key) || hidden.has(alt(p.key));
       p.node.visible = !p.hidden;
       this._applyLook(p);
     });
@@ -782,7 +818,7 @@ export class WorkshopViewer {
       this.reticle.visible = false;
       this.vrRoom.visible = false;
       this.vrLabel.visible = false;
-      this.ground.visible = true;
+      this.ground.visible = this.groundEnabled !== false;
       this.resize();
       this.onChange('xr-end');
     });
@@ -910,7 +946,7 @@ export class WorkshopViewer {
     }
 
     this.mixer?.update(dt);
-    this.effect?.update(dt, this.camera, this.renderer);
+    this.effects?.tick(dt, this.camera, this.renderer);
     if (this.xrMode === 'ar') this._arHitTest();
     if (this.selected || this.outline.visible) this._updateOutline();
 

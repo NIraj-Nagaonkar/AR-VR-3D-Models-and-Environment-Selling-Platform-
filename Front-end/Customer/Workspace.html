@@ -5,9 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Aether3D - Workshop</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="../shared/tokens.css" />
-  <link rel="stylesheet" href="workshop/workshop.css?v=3" />
+  <link rel="stylesheet" href="workshop/workshop.css?v=9" />
   <script type="importmap">
     {
       "imports": {
@@ -16,7 +15,7 @@
       }
     }
   </script>
-  <script type="module" src="workshop/workshop.js?v=5"></script>
+  <script type="module" src="workshop/workshop.js?v=9"></script>
 </head>
 
 <body class="ws-body">
@@ -25,7 +24,7 @@
     <a href="/Customer/Customer.html" id="wsBrandLink" class="ws-logo">Aether<span>3D</span> <small>Workshop</small></a>
     <div class="ws-header-title" id="wsModelTitle">Loading…</div>
     <div class="ws-header-actions">
-      <button type="button" class="btn btn-primary btn-sm admin-only" id="wsUploadBtn" hidden><i class="fa-solid fa-upload"></i> <span>Add model</span></button>
+      <button type="button" class="btn btn-primary btn-sm" id="wsUploadBtn"><span>Add model</span></button>
       <a href="/Customer/Customer.html" id="wsBackNavLink" class="btn btn-outline btn-sm">Home</a>
     </div>
   </header>
@@ -36,7 +35,7 @@
     <aside class="ws-library" aria-label="Model library">
       <div class="ws-library-head">
         <h2>Models</h2>
-        <div class="ws-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="wsLibSearch" placeholder="Search models" /></div>
+        <div class="ws-search"><input type="search" id="wsLibSearch" placeholder="Search models" /></div>
       </div>
       <ul class="ws-lib-list" id="wsLibList"></ul>
     </aside>
@@ -45,6 +44,21 @@
     <main class="ws-stage" id="wsStage">
       <div class="ws-viewport" id="wsViewport"></div>
 
+      <!-- Needle Engine scenes / builds play in this frame (their own AR / VR buttons are inside) -->
+      <iframe class="ws-needle-frame" id="wsNeedleFrame" title="3D scene" hidden
+        allow="xr-spatial-tracking; fullscreen; camera; gyroscope; accelerometer; magnetometer; autoplay; clipboard-write"
+></iframe>
+      <a class="ws-needle-open" id="wsNeedleOpen" target="_blank" rel="noopener" hidden>Open full screen</a>
+
+      <div class="ws-empty-state" id="wsEmptyState" hidden>
+        <div class="ws-empty-card">
+          <h2>Your Workshop is empty</h2>
+          <p>Upload a 3D model to inspect, customise, and preview it privately in 3D, AR, or VR. Models you add are visible only to your account.</p>
+          <p class="ws-empty-formats">Supports .glb, .fbx, .unitypackage, and Needle Engine .zip</p>
+          <button type="button" class="btn btn-primary btn-sm" id="wsEmptyUploadBtn">Add your first model</button>
+        </div>
+      </div>
+
       <div class="ws-loading" id="wsLoading" hidden>
         <div class="ws-spinner"></div>
         <p id="wsLoadingText">Loading model…</p>
@@ -52,14 +66,14 @@
       </div>
 
       <div class="ws-toolbar" role="toolbar" aria-label="View controls">
-        <button type="button" data-view="iso" title="Reset view"><i class="fa-solid fa-house"></i></button>
+        <button type="button" data-view="iso" title="Reset view">Home</button>
         <button type="button" data-view="front" title="Front">F</button>
         <button type="button" data-view="right" title="Side">S</button>
         <button type="button" data-view="top" title="Top">T</button>
         <span class="ws-tool-sep"></span>
-        <button type="button" id="wsAutoRotate" title="Auto-rotate"><i class="fa-solid fa-rotate"></i></button>
-        <button type="button" id="wsShot" title="Save screenshot"><i class="fa-solid fa-camera"></i></button>
-        <button type="button" id="wsFullscreen" title="Full screen"><i class="fa-solid fa-expand"></i></button>
+        <button type="button" id="wsAutoRotate" title="Auto-rotate">Spin</button>
+        <button type="button" id="wsShot" title="Save screenshot">Snap</button>
+        <button type="button" id="wsFullscreen" title="Full screen">Full</button>
       </div>
 
       <div class="ws-dims" id="wsDims"></div>
@@ -67,31 +81,32 @@
       <p class="ws-hint" id="wsHint">Drag to rotate · Scroll or pinch to zoom · Click a part to inspect it</p>
 
       <div class="ws-xr-bar">
-        <button type="button" class="ws-xr-btn" id="wsArBtn"><i class="fa-solid fa-mobile-screen"></i> View in AR</button>
-        <button type="button" class="ws-xr-btn" id="wsVrBtn" disabled title="Checking for a VR headset…"><i class="fa-solid fa-vr-cardboard"></i> Enter VR</button>
+        <button type="button" class="ws-xr-btn" id="wsArBtn">View in AR</button>
+        <button type="button" class="ws-xr-btn" id="wsVrBtn" disabled title="Checking for a VR headset…">Enter VR</button>
       </div>
       <div class="ws-ar-banner" id="wsArBanner" hidden>
-        <button type="button" class="btn btn-primary" id="wsArBannerBtn"><i class="fa-solid fa-cube"></i> Tap to view in AR</button>
+        <button type="button" class="btn btn-primary" id="wsArBannerBtn">Tap to view in AR</button>
       </div>
     </main>
 
     <!-- Inspector -->
     <aside class="ws-inspector" aria-label="Inspector">
       <nav class="ws-tabs" role="tablist">
-        <button type="button" role="tab" data-tab="parts" class="active"><i class="fa-solid fa-layer-group"></i><span>Parts</span></button>
-        <button type="button" role="tab" data-tab="style"><i class="fa-solid fa-palette"></i><span>Customize</span></button>
-        <button type="button" role="tab" data-tab="explore"><i class="fa-solid fa-up-right-and-down-left-from-center"></i><span>Explore</span></button>
-        <button type="button" role="tab" data-tab="info"><i class="fa-solid fa-circle-info"></i><span>Info</span></button>
-        <button type="button" role="tab" data-tab="saved"><i class="fa-solid fa-bookmark"></i><span>Saved</span></button>
+        <button type="button" role="tab" data-tab="parts" class="active"><span>Parts</span></button>
+        <button type="button" role="tab" data-tab="style"><span>Customize</span></button>
+        <button type="button" role="tab" data-tab="explore"><span>Explore</span></button>
+        <button type="button" role="tab" data-tab="info"><span>Info</span></button>
+        <button type="button" role="tab" data-tab="saved"><span>Saved</span></button>
+        <button type="button" role="tab" data-tab="setup"><span>Setup</span></button>
       </nav>
 
       <!-- Parts -->
       <section class="ws-panel active" data-panel="parts">
-        <div class="ws-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="wsPartSearch" placeholder="Search parts" /></div>
+        <div class="ws-search"><input type="search" id="wsPartSearch" placeholder="Search parts" /></div>
         <div class="ws-row-btns">
-          <button type="button" class="ws-chip" id="wsShowAll"><i class="fa-solid fa-eye"></i> Show all</button>
-          <button type="button" class="ws-chip" id="wsIsolate" disabled><i class="fa-solid fa-crosshairs"></i> Isolate</button>
-          <button type="button" class="ws-chip" id="wsHideSel" disabled><i class="fa-solid fa-eye-slash"></i> Hide</button>
+          <button type="button" class="ws-chip" id="wsShowAll">Show all</button>
+          <button type="button" class="ws-chip" id="wsIsolate" disabled>Isolate</button>
+          <button type="button" class="ws-chip" id="wsHideSel" disabled>Hide</button>
         </div>
         <ul class="ws-part-list" id="wsPartList"></ul>
       </section>
@@ -109,8 +124,8 @@
         <h4 class="ws-h">Finish</h4>
         <div class="ws-seg" id="wsFinishes"></div>
         <div class="ws-row-btns">
-          <button type="button" class="ws-chip" id="wsResetStyle"><i class="fa-solid fa-rotate-left"></i> Reset</button>
-          <button type="button" class="ws-chip" id="wsResetAll"><i class="fa-solid fa-broom"></i> Reset everything</button>
+          <button type="button" class="ws-chip" id="wsResetStyle">Reset</button>
+          <button type="button" class="ws-chip" id="wsResetAll">Reset everything</button>
         </div>
       </section>
 
@@ -118,9 +133,9 @@
       <section class="ws-panel" data-panel="explore">
         <h4 class="ws-h">Exploded view</h4>
         <div class="ws-slider-row">
-          <i class="fa-solid fa-compress"></i>
+          <span>-</span>
           <input type="range" id="wsExplode" min="0" max="100" value="0" aria-label="Explode amount" />
-          <i class="fa-solid fa-expand"></i>
+          <span>+</span>
         </div>
         <div class="ws-row-btns">
           <button type="button" class="ws-chip" id="wsAssemble">Assemble</button>
@@ -129,11 +144,30 @@
 
         <div id="wsFxBlock" hidden>
           <h4 class="ws-h">Live effects</h4>
-          <label class="ws-check-row"><input type="checkbox" id="wsFxOn" checked /> Wind &amp; blowing snow</label>
-          <div class="ws-slider-row">
-            <i class="fa-solid fa-wind"></i>
-            <input type="range" id="wsFxStrength" min="0" max="300" value="100" aria-label="Wind strength" />
+          <ul class="ws-fx-list" id="wsFxList"></ul>
+          <div class="ws-slider-row" title="Speed of all effects">
+            <span>Speed</span>
+            <input type="range" id="wsFxStrength" min="0" max="300" value="100" aria-label="Effect speed" />
             <span id="wsFxStrengthVal" class="ws-muted">1.0×</span>
+          </div>
+          <div id="wsFxOwner">
+            <div class="ws-row-btns">
+              <button type="button" class="ws-chip" id="wsFxAddBtn">+ Add effect</button>
+              <button type="button" class="ws-chip ws-chip-primary" id="wsFxSave" disabled>Save effects</button>
+            </div>
+            <form class="ws-fx-form" id="wsFxForm" hidden>
+              <label>Effect <select id="wsFxType" class="ws-select"></select></label>
+              <label>Where <select id="wsFxAttach" class="ws-select"></select></label>
+              <label class="ws-fx-inline">Colour <input type="color" id="wsFxColor" value="#ffffff" /></label>
+              <label>Size <input type="range" id="wsFxSize" min="20" max="400" value="100" /></label>
+              <label>Amount <input type="range" id="wsFxAmount" min="20" max="400" value="100" /></label>
+              <label>Speed <input type="range" id="wsFxSpeed" min="0" max="300" value="100" /></label>
+              <div class="ws-row-btns">
+                <button type="button" class="ws-chip" id="wsFxDone">Done</button>
+                <button type="button" class="ws-chip" id="wsFxDelete">Remove</button>
+              </div>
+            </form>
+            <p class="ws-muted ws-fx-tip">Tip: in Unity, add an empty object named <code>FX_Fire</code>, <code>FX_Smoke</code>, <code>FX_Sparks</code>, <code>FX_Rain</code>… and the effect appears there automatically.</p>
           </div>
         </div>
 
@@ -141,7 +175,7 @@
           <h4 class="ws-h">Animation</h4>
           <select id="wsClip" class="ws-select" aria-label="Animation"></select>
           <div class="ws-anim-row">
-            <button type="button" class="ws-icon-btn" id="wsPlay" title="Play"><i class="fa-solid fa-play"></i></button>
+            <button type="button" class="ws-icon-btn" id="wsPlay" title="Play">Play</button>
             <input type="range" id="wsScrub" min="0" max="1000" value="0" aria-label="Animation position" />
             <select id="wsSpeed" class="ws-select ws-select-sm" aria-label="Speed">
               <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
@@ -156,8 +190,8 @@
             <h5 id="wsStepTitle"></h5>
             <p id="wsStepText"></p>
             <div class="ws-row-btns">
-              <button type="button" class="ws-chip" id="wsStepPrev"><i class="fa-solid fa-arrow-left"></i> Back</button>
-              <button type="button" class="ws-chip ws-chip-primary" id="wsStepNext">Next <i class="fa-solid fa-arrow-right"></i></button>
+              <button type="button" class="ws-chip" id="wsStepPrev">&larr; Back</button>
+              <button type="button" class="ws-chip ws-chip-primary" id="wsStepNext">Next &rarr;</button>
             </div>
           </div>
         </div>
@@ -167,7 +201,7 @@
       <section class="ws-panel" data-panel="info">
         <div id="wsPartInfo"></div>
         <div id="wsModelInfo"></div>
-        <div class="ws-admin-box admin-only" id="wsAdminBox" hidden></div>
+        <div class="ws-admin-box" id="wsAdminBox"></div>
       </section>
 
       <!-- Saved -->
@@ -175,12 +209,92 @@
         <form class="ws-save-form" id="wsSaveForm">
           <h4 class="ws-h">Save this configuration</h4>
           <input type="text" id="wsSaveName" maxlength="80" placeholder="e.g. Black body, orange props" required />
-          <textarea id="wsSaveNote" maxlength="1000" rows="2" placeholder="Note for the Aether3D team (optional)"></textarea>
-          <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+          <textarea id="wsSaveNote" maxlength="1000" rows="2" placeholder="Personal note (optional)"></textarea>
+          <button type="submit" class="btn btn-primary btn-sm">Save</button>
         </form>
-        <button type="button" class="ws-chip" id="wsCopyLink"><i class="fa-solid fa-link"></i> Copy share link</button>
+        <button type="button" class="ws-chip" id="wsCopyLink">Copy private link</button>
         <h4 class="ws-h" id="wsSavedTitle">My saved configurations</h4>
         <ul class="ws-saved-list" id="wsSavedList"></ul>
+      </section>
+
+      <!-- Setup: adjust your model and save it privately to your account -->
+      <section class="ws-panel ws-setup" data-panel="setup">
+        <div class="ws-setup-bar">
+          <span id="wsSetupStatus" class="ws-muted">All changes saved</span>
+          <button type="button" class="btn btn-primary btn-sm" id="wsSetupSave" disabled>Save setup</button>
+        </div>
+        <p class="ws-muted" id="wsSetupEmptyNote" hidden>Add a model to adjust its scale, lighting, start view, and guided tour.</p>
+
+        <details data-viewer-only open>
+          <summary>Size &amp; orientation</summary>
+          <label class="ws-setup-row">Units in the file
+            <select id="wsSetUnits" class="ws-select ws-select-sm">
+              <option value="m">1 unit = 1 metre</option><option value="cm">1 unit = 1 cm</option><option value="mm">1 unit = 1 mm</option>
+            </select>
+          </label>
+          <label class="ws-setup-row">Scale <input type="number" id="wsSetScale" min="0.0001" max="10000" step="any" value="1" class="ws-num" /></label>
+          <div class="ws-setup-row"><span>Rotate</span>
+            <div class="ws-row-btns ws-tight">
+              <button type="button" class="ws-chip" data-rot="0">X +90°</button>
+              <button type="button" class="ws-chip" data-rot="1">Y +90°</button>
+              <button type="button" class="ws-chip" data-rot="2">Z +90°</button>
+              <button type="button" class="ws-chip" id="wsSetRotReset">Reset</button>
+            </div>
+          </div>
+          <p class="ws-muted" id="wsSetSizeNote"></p>
+        </details>
+
+        <details data-viewer-only open>
+          <summary>Background &amp; lighting</summary>
+          <label class="ws-setup-row">Background
+            <select id="wsSetBg" class="ws-select ws-select-sm">
+              <option value="auto">Automatic</option><option value="studio">Studio (light)</option><option value="sky">Sky</option>
+              <option value="dark">Dark</option><option value="custom">Custom colour</option>
+            </select>
+          </label>
+          <label class="ws-setup-row" id="wsSetBgColorRow" hidden>Colour <input type="color" id="wsSetBgColor" value="#1e293b" /></label>
+          <label class="ws-setup-row">Brightness <input type="range" id="wsSetExposure" min="20" max="300" value="100" /></label>
+          <label class="ws-check-row"><input type="checkbox" id="wsSetGround" checked /> Soft shadow under the model</label>
+        </details>
+
+        <details data-viewer-only open>
+          <summary>Start view &amp; default look</summary>
+          <p class="ws-muted">Move the camera, colour parts or hide parts the way clients should first see the model, then:</p>
+          <div class="ws-row-btns">
+            <button type="button" class="ws-chip" id="wsSetCam">Use this view</button>
+            <button type="button" class="ws-chip" id="wsSetCamReset">Automatic view</button>
+          </div>
+          <div class="ws-row-btns">
+            <button type="button" class="ws-chip" id="wsSetLook">Use current colours as default</button>
+            <button type="button" class="ws-chip" id="wsSetLookReset">Original colours</button>
+          </div>
+          <div class="ws-row-btns">
+            <button type="button" class="ws-chip" id="wsSetThumb">Use this view as thumbnail</button>
+          </div>
+          <p class="ws-muted" id="wsSetViewNote"></p>
+        </details>
+
+        <details data-viewer-only open>
+          <summary>Guided tour</summary>
+          <ol class="ws-tour-list" id="wsTourList"></ol>
+          <form class="ws-fx-form" id="wsTourForm" hidden>
+            <label>Step title <input type="text" id="wsTourTitle" maxlength="120" required /></label>
+            <label>Text <textarea id="wsTourText" rows="3" maxlength="2000"></textarea></label>
+            <p class="ws-muted">The step saves the current camera, explode amount and selected part.</p>
+            <div class="ws-row-btns">
+              <button type="submit" class="ws-chip ws-chip-primary"><span id="wsTourSubmitLabel">Add step</span></button>
+              <button type="button" class="ws-chip" id="wsTourCancel">Cancel</button>
+            </div>
+          </form>
+          <button type="button" class="ws-chip" id="wsTourAdd">+ Add step from current view</button>
+        </details>
+
+        <details>
+          <summary>Replace model file</summary>
+          <p class="ws-muted">Upload a new version (.glb, .fbx, .unitypackage or a Needle build .zip). Part info, effects, tour and all settings are kept.</p>
+          <input type="file" id="wsSetReplace" accept=".glb,.fbx,.unitypackage,.zip" />
+          <button type="button" class="ws-chip" id="wsSetReplaceBtn" disabled>Replace</button>
+        </details>
       </section>
     </aside>
   </div>
@@ -189,41 +303,42 @@
   <div class="ws-ar-overlay" id="wsArOverlay" hidden>
     <p class="ws-ar-overlay-hint" id="wsArHint">Move your phone slowly, then tap the ring to place the model.</p>
     <div class="ws-ar-overlay-btns">
-      <button type="button" class="ws-xr-btn" id="wsArMove"><i class="fa-solid fa-arrows-up-down-left-right"></i> Move</button>
-      <button type="button" class="ws-xr-btn" id="wsArExit"><i class="fa-solid fa-xmark"></i> Exit AR</button>
+      <button type="button" class="ws-xr-btn" id="wsArMove">Move</button>
+      <button type="button" class="ws-xr-btn" id="wsArExit">Exit AR</button>
     </div>
   </div>
 
   <!-- AR dialog -->
   <dialog class="ws-dialog ws-ar-dialog" id="wsArDialog">
     <div class="ws-dialog-head">
-      <h3><i class="fa-solid fa-mobile-screen"></i> View in your space</h3>
-      <button type="button" class="ws-icon-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+      <h3>View in your space</h3>
+      <button type="button" class="ws-icon-btn" data-close aria-label="Close">&times;</button>
     </div>
     <div class="ws-ar-body" data-ar-body></div>
   </dialog>
 
-  <!-- Admin: add model -->
+  <!-- Add model dialog -->
   <dialog class="ws-dialog" id="wsUploadDialog">
     <div class="ws-dialog-head">
-      <h3><i class="fa-solid fa-upload"></i> Add a model to the Workshop</h3>
-      <button type="button" class="ws-icon-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+      <h3>Add a model to your Workshop</h3>
+      <button type="button" class="ws-icon-btn" data-close aria-label="Close">&times;</button>
     </div>
-    <div class="ws-seg" id="wsUploadMode">
-      <button type="button" data-mode="file" class="active">Upload .glb</button>
+    <div class="ws-seg admin-only" id="wsUploadMode" hidden>
+      <button type="button" data-mode="file" class="active">Upload file</button>
       <button type="button" data-mode="agent">From Unity agent</button>
     </div>
     <form id="wsUploadForm" class="ws-form">
-      <label data-only="file">GLB file
-        <input type="file" id="wsUpFile" accept=".glb,model/gltf-binary" />
-        <small>Export from Unity with glTFast or UnityGLTF (or via Blender). Max 80 MB.</small>
+      <label data-only="file">Model file
+        <input type="file" id="wsUpFile" accept=".glb,.fbx,.unitypackage,.zip" />
+        <small><strong>.glb</strong>, <strong>.fbx</strong> or a whole <strong>.unitypackage</strong> (max 200 MB): converted and optimised automatically.<br>
+        <strong>Needle Engine</strong> scenes (water, particles, shaders, scripts): upload the scene <strong>.glb</strong> from the Needle web project's <code>assets</code> folder, or the whole production build as a <strong>.zip</strong>.</small>
       </label>
       <label data-only="agent" hidden>Agent model
         <select id="wsUpArtifact" class="ws-select"><option value="">Loading…</option></select>
       </label>
       <label>Title <input type="text" id="wsUpTitle" maxlength="120" placeholder="e.g. Hydraulic press" /></label>
       <label>Description <textarea id="wsUpDesc" rows="3" maxlength="4000"></textarea></label>
-      <label class="ws-check"><input type="checkbox" id="wsUpPublish" checked /> Publish now (visible to clients)</label>
+      <p class="ws-muted ws-privacy-note">Private to your account — only you can view, edit, or delete this model.</p>
       <div class="ws-form-actions">
         <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm" id="wsUpSubmit">Add model</button>
@@ -231,19 +346,19 @@
     </form>
   </dialog>
 
-  <!-- Admin: edit part info -->
+  <!-- Edit part info dialog -->
   <dialog class="ws-dialog" id="wsPartDialog">
     <div class="ws-dialog-head">
-      <h3><i class="fa-solid fa-pen"></i> Edit part information</h3>
-      <button type="button" class="ws-icon-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+      <h3>Edit part information</h3>
+      <button type="button" class="ws-icon-btn" data-close aria-label="Close">&times;</button>
     </div>
     <form id="wsPartForm" class="ws-form">
       <p class="ws-muted">Node in the GLB: <code id="wsPartNode"></code></p>
       <label>Display name <input type="text" id="wsPartName" maxlength="120" /></label>
       <label>Description <textarea id="wsPartDesc" rows="3" maxlength="2000"></textarea></label>
       <label>Specifications <textarea id="wsPartSpecs" rows="4" placeholder="Material: Aluminium&#10;Weight: 1.2 kg"></textarea><small>One per line, as <em>Name: value</em>.</small></label>
-      <label>Colour choices <input type="text" id="wsPartColors" placeholder="#111827, #ef4444, #f8fafc" /><small>Hex colours offered to clients for this part.</small></label>
-      <label class="ws-check"><input type="checkbox" id="wsPartHideable" checked /> Clients may hide this part</label>
+      <label>Colour choices <input type="text" id="wsPartColors" placeholder="#111827, #ef4444, #f8fafc" /><small>Hex colours offered for this part.</small></label>
+      <label class="ws-check"><input type="checkbox" id="wsPartHideable" checked /> Allow hiding this part</label>
       <div class="ws-form-actions">
         <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm">Save</button>
