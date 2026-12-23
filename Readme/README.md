@@ -1,5 +1,8 @@
 # Ather3D — Master System Architecture, Setup & API Manual
 
+**Live Deployment:** [https://ather3d.onrender.com](https://ather3d.onrender.com)  
+**API Health Check:** [https://ather3d.onrender.com/api/health](https://ather3d.onrender.com/api/health)
+
 > End-to-end platform for showcasing, commissioning, purchasing, delivering, generating, and managing AR/VR 3D models, 2D blueprints, and spatial environments—powered by **Node.js, Express, MongoDB (Mongoose + GridFS), MySQL (`ar_vr_payment`), Vanilla HTML5/CSS3/ES6+, Three.js, Multi-Provider AI (Gemini / OpenAI / Claude / Ollama), Luma AI, and Unity Editor Automation**.
 
 ---

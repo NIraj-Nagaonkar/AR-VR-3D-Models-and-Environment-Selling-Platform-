@@ -1,5 +1,8 @@
 # Ather3D — AR/VR 3D Models & Spatial AI Platform
 
+**Live Deployment:** [https://ather3d.onrender.com](https://ather3d.onrender.com)  
+**API Health Check:** [https://ather3d.onrender.com/api/health](https://ather3d.onrender.com/api/health)
+
 Full documentation has been consolidated into a single reference guide inside [`Readme/`](./Readme/):
 
 - **Markdown:** [`Readme/README.md`](./Readme/README.md)
