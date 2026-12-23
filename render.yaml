@@ -10,7 +10,7 @@
 
 services:
   - type: web
-    name: ather3d
+    name: niraj
     runtime: node
     plan: free
     buildCommand: npm ci --omit=dev
