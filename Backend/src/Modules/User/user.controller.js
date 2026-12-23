@@ -180,8 +180,8 @@ const forgotPassword = async (req, res, next) => {
     user.passwordResetExpires = Date.now() + 60 * 60 * 1000; // 1 hour
     await user.save({ validateBeforeSave: false });
 
-    // Build reset URL using fixed APP_URL setting instead of request's Host header
-    const baseUrl  = (process.env.APP_URL || "http://localhost:5000").replace(/\/+$/, "");
+    // Build reset URL using fixed APP_URL / RENDER_EXTERNAL_URL instead of request's Host header
+    const baseUrl  = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5000").replace(/\/+$/, "");
     const resetUrl = `${baseUrl}/Login/reset-password.html?token=${rawToken}`;
 
     // Send email if SMTP is configured

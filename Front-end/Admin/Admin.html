@@ -97,8 +97,7 @@
                             Assets</button>
                         <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('vr', this)">VR
                             Environments</button>
-                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('twins', this)">Digital
-                            Twins</button>
+                        <button class="btn btn-outline btn-sm tab-btn" onclick="filterAssets('environment', this)">Environments</button>
                     </div>
                 </div>
             </div>
@@ -533,7 +532,7 @@
     <div class="modal-overlay" id="uploadModelModal">
         <div class="modal-content-box settings-modal-box">
             <div class="modal-header">
-                <h3>Upload Model Media to Server</h3>
+                <h3 id="uploadModelModalTitle">Upload Model Media to Server</h3>
                 <button class="close-drawer-btn" onclick="closeModal('uploadModelModal')"><i
                         class="fa-solid fa-xmark"></i></button>
             </div>
@@ -541,18 +540,18 @@
                 <div class="modal-body">
                     <div class="admin-form-grid">
                         <div class="modal-group">
-                            <label for="uploadModelTitle">Model Title</label>
+                            <label for="uploadModelTitle" id="uploadModelTitleLabel">Model Title</label>
                             <input type="text" id="uploadModelTitle" placeholder="e.g. Sci-Fi Rover 3D Showcase"
                                 required>
                         </div>
                         <div class="modal-group">
                             <label for="uploadModelCategory">Section / Category</label>
-                            <select id="uploadModelCategory" required>
+                            <select id="uploadModelCategory" required onchange="syncUploadModalLabels(this.value)">
                                 <option value="3D Model" selected>3D Model (Shows in 3D Models)</option>
-                                <option value="2D Model">2D Model (Shows in Latest 2D Models)</option>
+                                <option value="2D Model">2D Model (Shows in 2D Models)</option>
                                 <option value="AR">AR Asset (Shows in 3D Models)</option>
                                 <option value="VR">VR Environment (Shows in 3D Models)</option>
-                                <option value="Environment">Environment (Shows in 3D Models)</option>
+                                <option value="Environment">Environment (Shows in Environment section)</option>
                             </select>
                         </div>
                         <div class="modal-group">
@@ -643,7 +642,7 @@
     </div>
 
     <!-- Include External Script File -->
-    <script src="Admin.js?v=13"></script>
+    <script src="Admin.js?v=14"></script>
 </body>
 
 </html>

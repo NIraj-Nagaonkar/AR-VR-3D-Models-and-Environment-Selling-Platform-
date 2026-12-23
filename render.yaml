@@ -1,0 +1,66 @@
+# Render Blueprint for Ather3D
+# Secrets are intentionally NOT stored here:
+#   - generateValue: true  -> Render generates a strong random secret automatically.
+#   - sync: false          -> Render prompts you to enter the value privately in its dashboard.
+#
+# Note on file uploads (Backend/uploads):
+#   The free plan uses an ephemeral filesystem (uploads reset on redeploy/restart).
+#   For persistent 3D models & blueprints in production, switch plan to `starter`
+#   and uncomment the `disk:` block below.
+
+services:
+  - type: web
+    name: ather3d
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    # disk:
+    #   name: ather3d-uploads
+    #   mountPath: /opt/render/project/src/Backend/uploads
+    #   sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_HMAC_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      # Optional until you connect a cloud MySQL database (e.g. TiDB Cloud / Aiven)
+      - key: MYSQL_HOST
+        sync: false
+      - key: MYSQL_PORT
+        value: "3306"
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_DATABASE
+        value: ar_vr_payment
+      - key: MYSQL_SSL
+        value: "true"
+      # Optional AI integrations
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LUMA_API_KEY
+        sync: false
+      # Optional overrides (app automatically trusts RENDER_EXTERNAL_URL)
+      - key: APP_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Used by Backend/src/scripts/seedAdmin.js (run once in Render Shell)
+      - key: ADMIN_NAME
+        value: Admin
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

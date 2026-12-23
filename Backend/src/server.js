@@ -7,6 +7,7 @@ const cors    = require("cors");
 const helmet  = require("helmet");
 const cookieParser = require("cookie-parser");
 const rateLimit = require("express-rate-limit");
+const mongoose = require("mongoose");
 const { logger, requestIdMiddleware } = require("./config/logger");
 const connectDB    = require("./config/db");
 const { initMySQL, isMySQLConnected } = require("./config/mysql");
@@ -53,6 +54,11 @@ if (require.main === module) {
 }
 
 const app = express();
+
+// ── Trust reverse proxy (Render, Nginx, etc.) so rate limiting and req.secure work ─
+if (process.env.NODE_ENV === "production" || process.env.RENDER) {
+  app.set("trust proxy", 1);
+}
 
 // ── Correlation ID & structured request logging ───────────────────────────────
 app.use(requestIdMiddleware);
@@ -109,7 +115,10 @@ app.use(helmet({
 }));
 
 // ── CORS — restrict to known origins ─────────────────────────────────────────
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5000").split(",").map(s => s.trim());
+const ALLOWED_ORIGINS = [
+  ...(process.env.ALLOWED_ORIGINS || "http://localhost:5000").split(","),
+  ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
+].map(s => s.trim()).filter(Boolean);
 // Same-origin requests are always allowed. This matters for the Workshop's AR/VR mode:
 // phones must open the site over HTTPS (e.g. through a cloudflared/ngrok tunnel), and the
 // tunnel's address would otherwise be rejected here and break login on the phone.
@@ -231,6 +240,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     success: true,
     message: "Ather3D API is running",
+    mongodb: mongoose.connection.readyState === 1,
     mysql: isMySQLConnected(),
     timestamp: new Date().toISOString(),
   });
@@ -246,9 +256,10 @@ app.use(errorHandler);
 
 // ── Start (only when run directly; tests import app without listening) ────────
 if (require.main === module) {
+  fs.mkdirSync(path.join(__dirname, "..", "uploads"), { recursive: true });
   const PORT = process.env.PORT || 5000;
-  app.listen(PORT, () => {
-    logger.info({ port: PORT }, `Server running on http://localhost:${PORT}`);
+  app.listen(PORT, "0.0.0.0", () => {
+    logger.info({ port: PORT }, `Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -123,9 +123,12 @@ async function extractBuild(buffer, id) {
       if (!target.startsWith(tmpDir + path.sep)) continue; // belt and braces
       await fs.promises.mkdir(path.dirname(target), { recursive: true });
       const data = e.getData();
+      size += data.length;
+      if (size > MAX_BUILD_MB * 1024 * 1024) {
+        throw fail(`The build exceeds ${MAX_BUILD_MB} MB when unzipped.`);
+      }
       await fs.promises.writeFile(target, data);
       files++;
-      size += data.length;
     }
     await fs.promises.rm(finalDir, { recursive: true, force: true });
     await fs.promises.rename(tmpDir, finalDir);

@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "AR/VR 3D Models and Environment Selling Platform",
   "main": "Backend/src/server.js",
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "start": "node Backend/src/server.js",
     "dev": "nodemon Backend/src/server.js",
@@ -12,7 +15,7 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -27,8 +30,8 @@
     "mysql2": "^3.27.0",
     "nodemailer": "^10.6.7",
     "pino": "^10.4.0",
-    "sharp": "^0.34.5",
-    "tar": "^7.5.2"
+    "sharp": "^0.35.6",
+    "tar": "^8.1.10"
   },
   "devDependencies": {
     "jest": "^30.5.2",

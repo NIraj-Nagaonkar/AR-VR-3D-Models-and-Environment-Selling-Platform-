@@ -212,14 +212,16 @@ function bindVideoCardHandlers(container) {
 async function loadCatalogModels() {
   const grid3d = document.getElementById('models-3d-grid');
   const grid2d = document.getElementById('models-2d-grid');
-  if (!grid3d && !grid2d) return;
+  const gridEnv = document.getElementById('environment-grid');
+  if (!grid3d && !grid2d && !gridEnv) return;
 
   try {
     const data = await api.get('/products?limit=50');
     if (!data.success || !data.products?.length) return; // Keep default showcase cards when empty
 
     const items2d = data.products.filter(p => p.category === '2D Model');
-    const items3d = data.products.filter(p => p.category !== '2D Model' && p.category !== 'Latest Work');
+    const itemsEnv = data.products.filter(p => p.category === 'Environment');
+    const items3d = data.products.filter(p => p.category !== '2D Model' && p.category !== 'Environment' && p.category !== 'Latest Work');
 
     if (grid2d && items2d.length > 0) {
       grid2d.innerHTML = items2d.map(renderModelCardHtml).join('');
@@ -229,6 +231,11 @@ async function loadCatalogModels() {
     if (grid3d && items3d.length > 0) {
       grid3d.innerHTML = items3d.map(renderModelCardHtml).join('');
       bindVideoCardHandlers(grid3d);
+    }
+
+    if (gridEnv && itemsEnv.length > 0) {
+      gridEnv.innerHTML = itemsEnv.map(renderModelCardHtml).join('');
+      bindVideoCardHandlers(gridEnv);
     }
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return;
@@ -252,11 +259,11 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCatalogModels();
   prewarmOrdersCache();
 
-  // Direct "Discover Our Solutions" CTA to 2D Models section
+  // Direct "Discover Our Solutions" CTA to 3D Models section
   const discoverBtn = document.getElementById('discoverSolutionsBtn') || document.querySelector('.hero-btn');
   if (discoverBtn) {
     discoverBtn.addEventListener('click', () => {
-      document.getElementById('models-2d')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('models-3d')?.scrollIntoView({ behavior: 'smooth' });
     });
   }
 });

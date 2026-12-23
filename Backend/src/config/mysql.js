@@ -12,6 +12,7 @@ function isLoopbackHost(host) {
 
 function getMySQLConfig(withDatabase = true) {
   const host = process.env.MYSQL_HOST || "127.0.0.1";
+  const isLocal = isLoopbackHost(host);
   const cfg = {
     host,
     port: parseInt(process.env.MYSQL_PORT, 10) || 3306,
@@ -20,12 +21,23 @@ function getMySQLConfig(withDatabase = true) {
     // MySQL 8 caching_sha2_password requires TLS or public key retrieval.
     // Enable automatically only for loopback hosts so remote connections stay protected.
     allowPublicKeyRetrieval:
-      isLoopbackHost(host) || process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === "true",
+      isLocal || process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === "true",
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
     decimalNumbers: true,
   };
+  const useSSL =
+    process.env.MYSQL_SSL === "true" ||
+    (process.env.MYSQL_SSL !== "false" && !isLocal && process.env.NODE_ENV === "production");
+  if (useSSL) {
+    cfg.ssl = {
+      rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
+    };
+    if (process.env.MYSQL_CA_CERT) {
+      cfg.ssl.ca = process.env.MYSQL_CA_CERT.replace(/\\n/g, "\n");
+    }
+  }
   if (withDatabase) {
     cfg.database = process.env.MYSQL_DATABASE || "ar_vr_payment";
   }
@@ -349,30 +361,51 @@ function startExpirySweeper(dbPool) {
 
 async function initMySQL() {
   const dbName = process.env.MYSQL_DATABASE || "ar_vr_payment";
+  if (process.env.NODE_ENV === "production" && !process.env.MYSQL_HOST) {
+    mysqlConnected = false;
+    logger.warn("MYSQL_HOST is not set in production; skipping MySQL payment database connection");
+    return null;
+  }
   try {
     if (!/^[a-zA-Z0-9_]+$/.test(dbName)) {
       throw new Error(`Invalid MYSQL_DATABASE identifier: ${dbName}`);
     }
 
-    const bootstrapConn = await mysql.createConnection(getMySQLConfig(false));
+    // Try connecting directly to the target database first so managed cloud
+    // providers without CREATE DATABASE privileges (Aiven, TiDB, etc.) work.
+    pool = mysql.createPool(getMySQLConfig(true));
     try {
-      await bootstrapConn.query(
-        `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-      );
-    } finally {
-      await bootstrapConn.end();
+      await pool.query("SELECT 1");
+    } catch (connectErr) {
+      await pool.end().catch(() => {});
+      pool = null;
+      if (connectErr.code !== "ER_BAD_DB_ERROR") {
+        throw connectErr;
+      }
+      const bootstrapConn = await mysql.createConnection(getMySQLConfig(false));
+      try {
+        await bootstrapConn.query(
+          `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+        );
+      } finally {
+        await bootstrapConn.end();
+      }
+      pool = mysql.createPool(getMySQLConfig(true));
+      await pool.query("SELECT 1");
     }
 
-    pool = mysql.createPool(getMySQLConfig(true));
-    await pool.query("SELECT 1");
     await ensureSchema(pool, dbName);
     startExpirySweeper(pool);
     mysqlConnected = true;
     logger.info({ host: process.env.MYSQL_HOST || "127.0.0.1", database: dbName }, "MySQL connected");
     return pool;
   } catch (err) {
+    if (pool) {
+      await pool.end().catch(() => {});
+      pool = null;
+    }
     mysqlConnected = false;
-    logger.warn({ code: err.code, message: err.message }, "MySQL connection unavailable; check MYSQL_USER / MYSQL_PASSWORD in .env");
+    logger.warn({ code: err.code, message: err.message }, "MySQL connection unavailable; check MYSQL_HOST / MYSQL_USER / MYSQL_PASSWORD / MYSQL_SSL in env");
     return null;
   }
 }

@@ -1164,7 +1164,7 @@ const CATEGORY_FILTER_MAP = {
     '2D Model': '2d',
     'AR': 'ar',
     'VR': 'vr',
-    'Environment': 'twins',
+    'Environment': 'environment',
 };
 
 async function uploadMediaToGridFs(file) {
@@ -1245,9 +1245,29 @@ async function publishCatalogAsset({ title, category, description, price, format
     }
 }
 
+function syncUploadModalLabels(category) {
+    const isEnv = category === 'Environment';
+    const heading = document.getElementById('uploadModelModalTitle');
+    const titleLabel = document.getElementById('uploadModelTitleLabel');
+    const titleInput = document.getElementById('uploadModelTitle');
+    const submitBtn = document.getElementById('uploadModelSubmitBtn');
+
+    if (heading) heading.textContent = isEnv ? 'Upload Environment to Server' : 'Upload Model Media to Server';
+    if (titleLabel) titleLabel.textContent = isEnv ? 'Environment Title' : 'Model Title';
+    if (titleInput) {
+        titleInput.placeholder = isEnv
+            ? 'e.g. Futuristic VR Showroom Environment'
+            : 'e.g. Sci-Fi Rover 3D Showcase';
+    }
+    if (submitBtn && !submitBtn.disabled) {
+        submitBtn.textContent = isEnv ? 'Upload & Publish Environment' : 'Upload & Publish';
+    }
+}
+
 function openUploadModelModal(defaultCategory = '3D Model') {
     const sel = document.getElementById('uploadModelCategory');
     if (sel) sel.value = defaultCategory;
+    syncUploadModalLabels(defaultCategory);
     openModal('uploadModelModal');
 }
 

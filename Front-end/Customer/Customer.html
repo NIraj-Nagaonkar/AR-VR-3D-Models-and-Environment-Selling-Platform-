@@ -12,7 +12,7 @@
     <link rel="prefetch" href="/Customer/Cart.html">
     <link rel="prefetch" href="/Customer/Orders.html">
     <!-- JS as ES module so imports work -->
-    <script type="module" src="Customer.js?v=7"></script>
+    <script type="module" src="Customer.js?v=9"></script>
 </head>
 
 <body>
@@ -27,9 +27,9 @@
                     class="fa-solid fa-bars"></i></button>
 
             <nav class="nav-links" id="nav-links">
-                <a href="#models-2d">2D Models</a>
                 <a href="#models-3d">3D Models</a>
                 <a href="#environment">Environment</a>
+                <a href="#models-2d">2D Models</a>
                 <a href="/Customer/Workspace.html" data-smooth-nav>Workshop</a>
                 <a href="/Customer/Cart.html" data-smooth-nav class="mobile-only-link">My Cart <span class="cart-count-badge" data-cart-badge>0</span></a>
                 <a href="/Customer/Orders.html" data-smooth-nav class="mobile-only-link">Orders &amp; Requests</a>
@@ -91,13 +91,7 @@
         <button type="button" class="btn hero-btn" id="discoverSolutionsBtn">Discover Our Solutions</button>
     </section>
 
-    <!-- 2D Models (Added id="models-2d") -->
-    <section class="section" id="models-2d">
-        <h2 class="section-title">2D Models</h2>
-        <div class="grid-3" id="models-2d-grid"></div>
-    </section>
-
-    <!-- 3D Models Section (Images & Videos from Catalog / Showcase) -->
+    <!-- 1. 3D Models Section (Images & Videos from Catalog / Showcase) -->
     <section class="section" id="models-3d">
         <h2 class="section-title">3D Models</h2>
         <div class="grid-3" id="models-3d-grid">
@@ -116,7 +110,21 @@
         </div>
     </section>
 
-    <!-- Request a Custom AR/VR Model (Already has id="request-model") -->
+    <!-- 2. Environment Section -->
+    <section class="section bg-white" id="environment">
+        <h2 class="section-title">Environment</h2>
+        <p style="color: var(--text-muted); font-size: 16px; margin-bottom: 1.5rem;">Explore our optimized virtual environments designed for
+            seamless multi-platform XR integration.</p>
+        <div class="grid-3" id="environment-grid"></div>
+    </section>
+
+    <!-- 3. 2D Models -->
+    <section class="section" id="models-2d">
+        <h2 class="section-title">2D Models</h2>
+        <div class="grid-3" id="models-2d-grid"></div>
+    </section>
+
+    <!-- 4. Request a Custom AR/VR Model -->
     <section class="section bg-white" id="request-model">
         <h2 class="section-title">Request a Custom AR/VR Model</h2>
 
@@ -181,15 +189,8 @@
         </div>
     </section>
 
-    <!-- Environment Section (Added id="environment") -->
-    <section class="section" id="environment">
-        <h2 class="section-title">Environment</h2>
-        <p style="color: var(--text-muted); font-size: 16px;">Explore our optimized virtual environments designed for
-            seamless multi-platform XR integration.</p>
-    </section>
-
     <!-- About Us Section (Added id="about") -->
-    <section class="section bg-white" id="about">
+    <section class="section" id="about">
         <h2 class="section-title">About Us</h2>
         <p style="color: var(--text-muted); font-size: 16px;">Aether3D is pioneering the future of immersive spatial
             computing, bridging the gap between complex engineering blueprints and interactive virtual realities.</p>
@@ -204,9 +205,9 @@
             <div class="footer-column">
                 <h4>Discover</h4>
                 <ul>
-                    <li><a href="#models-2d">2D Models</a></li>
                     <li><a href="#models-3d">3D Models</a></li>
                     <li><a href="#environment">Environments</a></li>
+                    <li><a href="#models-2d">2D Models</a></li>
                     <li><a href="#request-model">Request a Model</a></li>
                     <li><a href="/Customer/Orders.html" data-smooth-nav>Order &amp; Request History</a></li>
                 </ul>

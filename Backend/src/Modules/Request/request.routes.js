@@ -1,6 +1,7 @@
 const express = require("express");
 const multer  = require("multer");
 const path    = require("path");
+const fs      = require("fs");
 const router  = express.Router();
 const { authenticate, requireRole } = require("../../middleware/authenticate");
 const { createRequest, getRequests, getMyRequests, updateRequestStatus } = require("./request.controller");
@@ -15,8 +16,12 @@ const ALLOWED_MIMES = new Set([
   "application/zip", "application/x-zip-compressed",
 ]);
 
+const uploadsDir = path.join(__dirname, "..", "..", "..", "uploads");
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, path.join(__dirname, "..", "..", "..", "uploads")),
+  destination: (req, file, cb) => {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    cb(null, uploadsDir);
+  },
   filename: (req, file, cb) => {
     const ext  = path.extname(file.originalname).toLowerCase();
     const rand = Date.now() + "-" + Math.round(Math.random() * 1e9);
